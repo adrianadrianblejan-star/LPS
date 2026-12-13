@@ -1497,7 +1497,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v902</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v903</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -14039,9 +14039,10 @@ function lpsHolSave() {
   if (_peGrid20) renderSQA();
   toast('🏖 ' + clean.length + (clean.length === 1 ? ' perioadă liberă salvată' : ' perioade libere salvate'));
   // v659 (varianta B): activitatile NEincepute care trec prin zilele libere → oferta de recalcul
-  try {
+  // v903 (Dan, 13.12): și din fila 1.6 (fără grid pe ecran) se pune aceeași întrebare — numărătoarea se face pe planul de lucru
+  try { _lpsHolOnWork03(p, !_peGrid20, () => {
     const sm9 = mppStartMonday(p);
-    if (sm9 && _sqaMode === 'mpp' && _peGrid20) {   // fără grid pe ecran, recalculul rămâne pentru următorul „Adu la zi”
+    if (sm9 && _sqaMode === 'mpp') {
       const hs9 = _lpsHolSet9(p);
       const aff9 = [];
       Object.entries(p.sqa.items || {}).forEach(([k, it]) => {
@@ -14071,10 +14072,25 @@ function lpsHolSave() {
           </div>`);
       }
     }
-  } catch (e9) {}
+  }); } catch (e9) {}
+}
+// v903: fără grid pe ecran (fila 1.6 din Setup), p.sqa și modul pot fi ale altui plan — le mut pe planul de lucru doar cât număr (ca _lpsOnWork46)
+function _lpsHolOnWork03(p, faraGrid, fn) {
+  if (!faraGrid) return fn();
+  const mr = activeMppRev(p); if (!mr || !mr.data) return;
+  const keep = p.sqa, km = _sqaMode, kf = _lpsPlanFrozen;
+  try { p.sqa = mr.data; _sqaMode = 'mpp'; _lpsPlanFrozen = false; return fn(); } finally { p.sqa = keep; _sqaMode = km; _lpsPlanFrozen = kf; }
 }
 function lpsHolRecalcGo() {
   const p = state.currentProject; if (!p) return;
+  // v903: „Da" spus din fila 1.6 — întâi pe grid (MPP-Live), ca mutarea să se facă la vedere și Ctrl+Z s-o poată anula
+  if (!document.getElementById('sqaOuter')) {
+    closeModal('lpsHolRecalcM');
+    if (!(window._holAff9 || []).length) return;
+    goMppExec();
+    let n = 0; const tick = () => { const mr = activeMppRev(p); if (document.getElementById('sqaOuter') && mr && p.sqa === mr.data && _sqaMode === 'mpp' && !_lpsPlanFrozen) { lpsHolRecalcGo(); return; } if (++n < 25) setTimeout(tick, 80); }; tick();
+    return;
+  }
   const aff = window._holAff9 || []; window._holAff9 = null;
   closeModal('lpsHolRecalcM');
   if (!aff.length) return;
