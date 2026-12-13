@@ -1497,7 +1497,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v901</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v902</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -19471,11 +19471,11 @@ function mppOpenBulkEval(key, rangeMin, rangeMax, aheadMode) {
     });
   }
   document.body.insertAdjacentHTML('beforeend', `
-    <div class="modal-backdrop" id="mppBulkModal" onclick="if(event.target===this)closeModal('mppBulkModal')">
+    <div class="modal-backdrop" id="mppBulkModal" onclick="if(event.target===this)mppBulkFinish02()">
       <div class="modal" style="max-width:520px;max-height:86vh;display:flex;flex-direction:column">
         <div class="modal-header"><div class="modal-title">${evalStyle ? (_mppBulkAhead ? '⏩ Lucrări în avans · după perioada analizată' : 'Sarcinile perioadei') : 'Evaluare în bloc'} <span style="color:var(--text3);font-weight:400;font-size:12px">· ${(() => { const bt = (p.trades || []).find(t => t.name === item.trade); return bt && bt.color ? `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bt.color};vertical-align:middle;margin-right:3px"></span>` : ''; })()}${_dupEsc((item.trade || '') + (item.desc ? ' · ' + item.desc : ''))}</span>
           ${(() => { try { const l9 = item._id ? _sqaAncLoc9(item._id) : ''; return l9 ? `<div style="font-size:10.5px;font-weight:600;color:var(--text3);margin-top:2px">${_sqaEsc(l9)}</div>` : ''; } catch (e9) { return ''; } })()}</div>
-          <button class="btn btn-sm" onclick="closeModal('mppBulkModal')"><i class="ti ti-x"></i></button></div>
+          <button class="btn btn-sm" onclick="mppBulkFinish02()"><i class="ti ti-x"></i></button></div>
         ${evalStyle ? `<div style="margin-bottom:8px">
           <div style="display:flex;align-items:center;gap:10px">
             <div style="flex:1;font-size:12px;font-weight:700;color:${totEval >= totOps && totOps ? '#16a34a' : 'var(--text2)'}">${totEval}/${totOps} evaluate</div>
@@ -19499,7 +19499,7 @@ function mppOpenBulkEval(key, rangeMin, rangeMax, aheadMode) {
         </div>
         <button class="btn btn-sm" style="margin-top:7px;width:100%;border-color:var(--border2);color:var(--text2)" onclick="mppBulkApply(null,null)" title="Sarcinile selectate revin la neevaluat — ies din PPC până la o nouă evaluare"><i class="ti ti-arrow-back-up"></i> Anulează evaluarea selecției</button>`}
         ${_mppBulkLinkHtml81(p, key, item)}
-        <button class="btn btn-primary" style="margin-top:8px;width:100%;font-weight:700" onclick="closeModal('mppBulkModal')"><i class="ti ti-check"></i> Finalizează evaluarea</button>
+        <button class="btn btn-primary" style="margin-top:8px;width:100%;font-weight:700" onclick="mppBulkFinish02()"><i class="ti ti-check"></i> Finalizează evaluarea</button>
       </div>
     </div>`);
   _mppBulkUpdateCount();
@@ -19585,6 +19585,7 @@ function mppBulkApply(status, extra) {
     }
   });
   _lpsRedoSync85(p, _mppBulkKey, item, _b85);   // v785
+  _mppBulkDirty02 = true;   // v902
   saveProjects();
   renderSQA();
   // Fereastra RĂMÂNE deschisă (sarcini cu motive diferite se evaluează pe rând);
@@ -19598,6 +19599,38 @@ function mppBulkApply(status, extra) {
   mppOpenBulkEval(k, rg && rg[0], rg && rg[1], _mppBulkAhead);
 }
 let _mppBulkScroll = null;   // pozitia de scroll a listei, purtată peste reîmprospătări
+// v902 (Dan, 13.12 — „să plece activitățile odată cu gestul, nu după"): cand OMUL inchide formularul de evaluare
+// in SEDINTA DESCHISA si a evaluat ceva, legaturile se recalculeaza pe loc (acelasi motor ca la orice mutare din sedinta:
+// nimic din fereastra nu se misca, activitatea cu ✗ nereplanificat sta pe loc), cu cartonasul „N elemente reprogramate"
+// si cu un pas PROPRIU de Ctrl+Z (anuleaza doar reasezarea; evaluarea ramane). Daca nu se misca nimic: nicio urma.
+let _mppBulkDirty02 = false;
+function mppBulkFinish02() {
+  closeModal('mppBulkModal');
+  if (!_mppBulkDirty02) return;
+  _mppBulkDirty02 = false;
+  try { _lpsEvalSettle02(); } catch (e) {}
+}
+function _lpsEvalSettle02() {
+  const p = state.currentProject;
+  if (!p || !p.sqa || !Array.isArray(p.sqa.deps) || !p.sqa.deps.length) return;
+  if (!_lpsMeetingOpen9(p)) return;
+  const b0 = _lpsBilSnap(p);
+  const redo0 = _sqaRedoStack.slice(), wk0 = _wkPend35, n0 = _sqaUndoStack.length, top0 = _sqaUndoStack[n0 - 1];
+  sqaSnapshot('reașezare după evaluare');
+  const sn = _sqaUndoStack[_sqaUndoStack.length - 1];
+  const pus = sn && sn !== top0;
+  _lpsBilWrapPropagate(new Set());
+  const b1 = _lpsBilSnap(p);
+  const mv = Object.keys(b1).filter(a => b0[a] && (Math.abs(b1[a].s - b0[a].s) >= 1 || Math.abs(b1[a].e - b0[a].e) >= 1));
+  const mutat = mv.length > 0;
+  if (mutat) window._lpsWaveAncs = mv;   // pulseaza ce s-a mutat, ca la mutarea cu mana (v625)
+  if (!mutat) {   // nimic de reasezat → pasul de Ctrl+Z pus adineauri se scoate, totul ramane ca inainte
+    if (pus && _sqaUndoStack[_sqaUndoStack.length - 1] === sn) { _sqaUndoStack.pop(); _sqaRedoStack.length = 0; redo0.forEach(x => _sqaRedoStack.push(x)); _wkPend35 = wk0; }
+    return;
+  }
+  saveProjects();
+  renderSQA();
+}
 // Evaluare PER RÂND în stilul „Sarcinile zilei" (modalul pe fereastră, pasul 2):
 // Done aplică instant (la timp); click pe statusul activ = revine la neevaluat;
 // Not done deschide popup-ul de motiv — toate pe motorul de scriere existent.
@@ -19647,6 +19680,7 @@ function mppBulkDoneAll() {
   }
   if (done) _lpsRedoSync85(p, _mppBulkKey, item, _b31);   // v831: pauza dintre ✗ si refacere ramane pauza (regula v791 lipsea doar aici)
   if (done) _itemLog(item, 'eval', 'Done all (Sarcinile perioadei): ' + done + ' sarcini → Done');
+  if (done) _mppBulkDirty02 = true;   // v902
   saveProjects();
   renderSQA();
   _mppBulkScroll = (document.getElementById('mppBulkList') || {}).scrollTop || 0;
