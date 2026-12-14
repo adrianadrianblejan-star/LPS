@@ -1497,7 +1497,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v905</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v906</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -4927,7 +4927,7 @@ function pepOpenStepGrid(idx, step) {
   if (outer && _mppStartMon) {
     const mon0 = _isoMonday(_mppStartMon);
     let target = eff ? eff.start : null;
-    // Avans: focus pe ZIUA ȘEDINȚEI — cele 2 săptămâni de după ea intră în ecran
+    // Avans: focus pe ZIUA ȘEDINȚEI — primele săptămâni de după ea intră în ecran
     if (step === 3 && mtg) target = new Date(mtg.iso + 'T00:00:00');
     if (target) {
       const days = Math.round((target - mon0) / 86400000);
@@ -4946,22 +4946,7 @@ function _pepTourInfo() {
   const all = pepCollectCommitments(p, t.idx);
   const c9 = _pepPpcChip(all);   // v543: aceeași formulă peste tot
   const info = { all: c9.tot, done: c9.done, nd: c9.nd, nev: c9.ne, ahA: c9.ahead, ppc: c9.ppc, ppcA: c9.ppcA, ahead: 0 };
-  if (t.step === 3) {
-    // avansul: sarcini ⏩ în cele 2 săptămâni de după fereastră (același interval ca ecranul pasului 3)
-    const mtg = pepMeetings(p).find(x => x.idx === t.idx);
-    if (mtg && mtg.endIso) {
-      const e0 = new Date(mtg.endIso + 'T00:00:00');
-      const a1 = _pepFmtIso(_lpsAddDays(e0, 1));
-      const a2 = _pepFmtIso(_lpsAddDays(e0, 14));
-      Object.values((p.sqa || {}).items || {}).forEach(it => {
-        if (!it || it._sf || !it.daily) return;
-        Object.entries(it.daily).forEach(([iso, cell]) => {
-          if (iso < a1 || iso > a2) return;
-          _dayOps(cell).forEach(o => { if (o && o.status === 'done' && o.timing === 'ahead') info.ahead++; });
-        });
-      });
-    }
-  }
+  if (t.step === 3) info.ahead = c9.ahead;   // v906: avansul oficial al ședinței (același ca în 4.4), oricât de departe e ziua bifată
   return info;
 }
 // v534: în timpul analizei pe grid (pasul 2/3 al ședinței), evaluarea respectă fereastra:
@@ -5035,7 +5020,7 @@ function _pepTourStats() {
   const i = _pepTourInfo();
   if (!el || !i) return;
   if (_pepGridTour && _pepGridTour.step === 3) {
-    el.innerHTML = `<b style="color:#93c5fd"><i class="ti ti-player-track-next"></i> ${i.ahead}</b> ${i.ahead === 1 ? 'sarcină' : 'sarcini'} în avans · bifează în zona albastră`;
+    el.innerHTML = `<b style="color:#93c5fd"><i class="ti ti-player-track-next"></i> ${i.ahead}</b> ${i.ahead === 1 ? 'sarcină' : 'sarcini'} în avans · bifează după perioada analizată`;
   } else {
     el.innerHTML = `PPC <b style="color:${i.ppc >= 80 ? '#86efac' : '#fca5a5'}">${i.ppc}%</b> <span style="color:#93c5fd;font-weight:800">+av ${i.ppcA}%</span> · <b style="color:#86efac">${i.done}</b> done · <b style="color:#fca5a5">${i.nd}</b> not done · <b style="color:#fde68a">${i.nev}</b> neevaluate`;
   }
@@ -5069,15 +5054,13 @@ function pepTourDone() {
   }
 }
 // ── RESTRICȚIA PE PAS (decizie metodologică): pasul 2 evaluează DOAR fereastra de analiză
-// (până în ziua ședinței inclusiv); pasul 3 evaluează DOAR avansul (după ședință, max 2 săpt).
+// (până în ziua ședinței inclusiv); pasul 3 evaluează DOAR avansul (după perioadă; v906, Dan 14.12: oricât de departe, fără limita de 2 săptămâni).
 // Zonele din afara pasului: hașurate pe grid + popup educativ la click. Modul lucru rămâne liber.
 // v536: mesaj explicit cand dai click pe o activitate INTEGRAL in afara zonei evaluabile
 function _pepTourOutsideMsg(which) {
   const txt = which === 'before'
     ? { t: 'Activitate în afara perioadei PEP', b: 'Zilele ei sunt dinaintea perioadei analizate — au fost evaluate la ședințele anterioare și nu se mai ating.' }
-    : which === 'far'
-      ? { t: 'Activitate prea departe în viitor', b: 'Avansul acoperă cele 2 săptămâni de după perioada analizată. Activitatea asta începe după acest orizont — o evaluezi la ședințele viitoare.' }
-      : { t: 'Activitate în fereastra analizată', b: 'Evaluarea ei clasică (Done / Not done) se face la 4.3 Analiza săpt. La 4.4 Avans se bifează doar zilele de după fereastră.' };
+    : { t: 'Activitate în fereastra analizată', b: 'Evaluarea ei clasică (Done / Not done) se face la 4.3 Analiza săpt. La 4.4 Avans se bifează doar zilele de după fereastră.' };
   const old = document.getElementById('pepTourBlockM'); if (old) old.remove();
   document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="pepTourBlockM" style="z-index:780" onclick="if(event.target===this)closeModal('pepTourBlockM')">
     <div class="modal" style="max-width:410px;text-align:center">
@@ -5099,8 +5082,8 @@ function _pepTourRange() {
   const d1 = _lpsAddDays(eff.end, 1);
   return {
     min: _pepFmtIso(d1),
-    max: _pepFmtIso(_lpsAddDays(eff.end, 14)),
-    msg: 'Ești la 4.4 Avans: se bifează doar cele 2 săptămâni de DUPĂ fereastra analizată. Fereastra s-a evaluat la 4.3 Analiza săpt.'
+    max: null,   // v906 (Dan, 14.12): „Done — în avans" pe tot gridul de după perioada analizată
+    msg: 'Ești la 4.4 Avans: se bifează doar zilele de DUPĂ perioada analizată. Perioada s-a evaluat la 4.3 Analiza săpt.'
   };
 }
 function _pepTourIsAvans() {
@@ -7453,7 +7436,7 @@ function renderPEP() {
           <button class="btn btn-sm" onclick="pepOpenStepGrid(${sel.idx},3)" style="font-weight:600"><i class="ti ti-layout-grid"></i> Reia analiza pe grid</button>`
         : `<div style="font-size:15px;font-weight:800;margin-bottom:14px"><i class="ti ti-player-track-next" style="color:#185FA5"></i> „Are cineva ceva făcut în avans?"</div>
         <button class="btn btn-primary" style="font-weight:800;font-size:15px;padding:13px 30px" onclick="pepOpenStepGrid(${sel.idx},3)"><i class="ti ti-layout-grid"></i> Analiza pe grid</button>
-        <div style="font-size:11.5px;color:var(--text3);margin:8px 0 18px">Zona albastră (2 săpt. după fereastră) · singura acțiune: „Done — în avans"</div>
+        <div style="font-size:11.5px;color:var(--text3);margin:8px 0 18px">Zilele de după perioada analizată · singura acțiune: „Done — în avans"</div>
         <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(29,108,184,.08);border-radius:9px;padding:8px 16px">
           <i class="ti ti-player-track-next" style="color:#185FA5"></i>
           <span style="font-size:12.5px;font-weight:700;color:var(--text2)">${_avCnt} sarcini marcate în avans</span>
@@ -9632,7 +9615,7 @@ function pepTabCommitmentsHTML(p, m, mode) {   // v864: mode = undefined (tot) |
     return (_hasF ? groupBar : '') + `<div style="padding:2.5rem;text-align:center;color:var(--text3)">
       <i class="ti ${_hasF ? 'ti-filter-off' : 'ti-list-check'}" style="font-size:36px"></i><br><br>
       <div style="font-size:13px;font-weight:600;color:var(--text2)">${_hasF ? (av64 ? 'Nicio sarcină în avans nu corespunde filtrelor alese' : 'Niciun angajament nu corespunde filtrelor alese') : (av64 ? 'Nicio sarcină făcută în avans la această ședință' : 'Niciun angajament în fereastra acestei ședințe')}</div>
-      <div style="font-size:12px;margin-top:4px">${_hasF ? 'Schimbă filtrele de mai sus sau arată tot.' : (av64 ? 'Sarcinile din cele două săptămâni de după fereastră, marcate „Done — în avans", apar aici.' : 'Sarcinile planificate în MPP (zoom pe zile) în fereastra ședinței apar automat aici.')}</div>
+      <div style="font-size:12px;margin-top:4px">${_hasF ? 'Schimbă filtrele de mai sus sau arată tot.' : (av64 ? 'Sarcinile de după perioada analizată, marcate „Done — în avans", apar aici.' : 'Sarcinile planificate în MPP (zoom pe zile) în fereastra ședinței apar automat aici.')}</div>
       ${_hasF ? '<button class="btn btn-sm" style="margin-top:12px" onclick="pepComFilterReset()"><i class="ti ti-filter-off"></i> Arată toate</button>' : ''}
     </div>`;
   }
@@ -19464,7 +19447,8 @@ function mppOpenBulkEval(key, rangeMin, rangeMax, aheadMode) {
           const effTradeA = (p.trades || []).find(t => t.name === effNameA);
           const effColorA = (effTradeA && effTradeA.color) || '#888780';
           let credLbl = '';
-          (typeof pepMeetings === 'function' ? pepMeetings(p) : []).forEach(m => {
+          if (o.avPep > 0) credLbl = { t: 'PEP ' + o.avPep, e: '' };   // v906: bifa își știe ședința (v868), și dincolo de 2 săptămâni
+          else (typeof pepMeetings === 'function' ? pepMeetings(p) : []).forEach(m => {
             if (!m.endIso || iso <= m.endIso) return;
             const z2 = _pepFmtIso(_lpsAddDays(new Date(m.endIso + 'T00:00:00'), 14));
             if (iso <= z2 && (!credLbl || m.endIso > credLbl.e)) credLbl = { t: 'PEP ' + m.idx, e: m.endIso };
@@ -21595,9 +21579,8 @@ function sqaActMouseDown(e, key) {
           const w9 = pepEffectiveWindow(p9, tur.idx);
           const wMax9 = w9 ? _pepFmtIso(w9.end) : rr.max;
           const wMin9 = w9 ? _pepFmtIso(w9.start) : rr.min;
-          const aMax9 = _pepFmtIso(_lpsAddDays(new Date(wMax9 + 'T00:00:00'), 14));
+          const aMax9 = null;   // v906 (Dan, 14.12): avansul nu mai are capăt — toate zilele activității de după perioadă
           if (br9 && br9.e < wMin9) { _pepTourOutsideMsg('before'); return; }
-          if (br9 && br9.s > aMax9) { _pepTourOutsideMsg('far'); return; }
           if (br9 && br9.s > wMax9) {   // integral in zona de avans → fereastra ⏩
             mppOpenBulkEval(key, _pepFmtIso(_lpsAddDays(new Date(wMax9 + 'T00:00:00'), 1)), aMax9, true);
             return;
@@ -28007,7 +27990,7 @@ function _mtdPlainClick40(key, srcIso, cx40, cy40) {
         const p9 = state.currentProject;
         const w9 = pepEffectiveWindow(p9, tur.idx);
         const wMax9 = w9 ? _pepFmtIso(w9.end) : rr.max;
-        const aMax9 = _pepFmtIso(_lpsAddDays(new Date(wMax9 + 'T00:00:00'), 14));
+        const aMax9 = null;   // v906: fără capătul de 2 săptămâni
         if (tur.step === 3) { mppOpenBulkEval(key, rr.min, rr.max, true); return; }
         mppOpenBulkEval(key, rr.min, aMax9);   // ca la clickul normal din pasul 2 (v578)
         return;
