@@ -1497,7 +1497,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v903</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v904</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -5263,10 +5263,11 @@ function _lpsFinishViolApply9() {
   const p = state.currentProject;
   sqaSnapshot('deciziile de la Finish (legături încălcate)');
   let push9 = 0, asum9 = 0;
+  const tick04 = []; let b04 = null; try { b04 = _lpsBilSnap(p); } catch (e04) {}   // v904: succesorii bifați + unde erau, ca mesajul să numere ce s-a mutat cu adevărat
   (window._lpsFv9 || []).forEach((id9, i9) => {
     const d9 = (p.sqa.deps || []).find(x9 => x9 && x9.id === id9); if (!d9) return;
     const cb9 = document.getElementById('fv9_' + i9);
-    if (cb9 && cb9.checked) { delete d9.viol9; push9++; return; }   // il va impinge propagarea de mai jos
+    if (cb9 && cb9.checked) { delete d9.viol9; push9++; tick04.push(d9.to); return; }   // il va impinge propagarea de mai jos
     const succ9 = _sqaItemByAnc(d9.to); if (!succ9) return;
     const rsI9 = _restStartIdx9(p, succ9.item); if (rsI9 === null) return;
     const oldTag9 = _sqaDepTagTxt(d9);
@@ -5277,11 +5278,39 @@ function _lpsFinishViolApply9() {
     asum9++;
   });
   closeModal('lpsFvModal9');
+  try { _lpsFinishRepro04(p, tick04); } catch (e04) {}   // v904
   window._lpsForceProp9 = true;
   try { sqaPropagateAll(); } finally { window._lpsForceProp9 = false; }
   _lpsContraSweep9(p);
   saveProjects(); renderSQA();
-  toast((push9 ? push9 + ' împinse pe prag' : '') + (push9 && asum9 ? ' · ' : '') + (asum9 ? asum9 + ' rămase pe datele tale (legături la realitate)' : '') + ' · Ctrl+Z anulează');
+  // v904: „împinse" = succesorii bifați care s-au mutat cu adevărat; restul se spun separat (legătura lor rămâne roșie)
+  let stay04 = 0;
+  try { if (b04) { const b1 = _lpsBilSnap(p); stay04 = tick04.filter(a => b04[a] && b1[a] && b04[a].s === b1[a].s && b04[a].e === b1[a].e).length; push9 -= stay04; } } catch (e04) { stay04 = 0; }
+  const parts04 = [];
+  if (push9) parts04.push(push9 + ' împinse pe prag');
+  if (stay04) parts04.push(stay04 + (stay04 === 1 ? ' rămasă pe loc (legătura rămâne roșie)' : ' rămase pe loc (legăturile rămân roșii)'));
+  if (asum9) parts04.push(asum9 + ' rămase pe datele tale (legături la realitate)');
+  toast(parts04.join(' · ') + ' · Ctrl+Z anulează');
+}
+// v904 (Dan, 13.12): la Finish, succesorul BIFAT care are o zi ✗ nereprogramată se reprogramează „după legătură",
+// exact ca la clicul pe pastila verde de pe grid (mppLinkGo09) — motorul singur îl ține pe loc (v790).
+// Totul intră în pasul de Ctrl+Z al deciziilor de la Finish; gridul nu se desenează peste ecranul ședinței.
+function _lpsFinishRepro04(p, ancs) {
+  if (!ancs || !ancs.length || !_lpsMppData48(p)) return;
+  const m0 = _sqaMode, sk0 = _sqaSkipSnapshot;
+  _sqaMode = 'mpp'; _sqaSkipSnapshot = true; window._lpsNoRender04 = true;
+  try {
+    for (let pass = 0; pass < 6; pass++) {   // un predecesor cu ✗ se reprogramează întâi, apoi succesorul lui
+      let did = false;
+      ancs.forEach(a => {
+        const h = _sqaItemByAnc(a); if (!h || !h.item || !_lpsOpenX90(h.item)) return;
+        const pl = _mtdLinkPlan81(p, h.key, h.item); if (!pl || pl.why !== 'ok') return;
+        _mtdCtx = pl.ctx; _mtdCtx.link81 = { cause: pl.cause };
+        _mtdRecalc(); mppTaskApply(); did = true;
+      });
+      if (!did) break;
+    }
+  } finally { _sqaMode = m0; _sqaSkipSnapshot = sk0; window._lpsNoRender04 = false; }
 }
 function pepFinishMeeting(idx) {
   setTimeout(() => { try { _lpsFinishViolModal9(); } catch (e9) {} }, 400);   // v742: lista, dupa fluxul de Finish
@@ -17161,6 +17190,7 @@ function _sqaMirrorScroll(el) {
   if (o && o.scrollLeft !== el.scrollLeft) o.scrollLeft = el.scrollLeft;
 }
 function renderSQA() {
+  if (window._lpsNoRender04) return;   // v904: reprogramările de la Finish se fac fără desen; desenul vine o dată, la sfârșit
   sqaUpdateZoomBar();
   // v625: valul pulseaza O data — lista se goleste dupa render (CSS-ul ruleaza singur)
   if (window._lpsWaveAncs && window._lpsWaveAncs.length && !window._lpsWaveT9) {
