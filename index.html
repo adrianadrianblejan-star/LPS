@@ -1497,7 +1497,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v904</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v905</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -20392,7 +20392,7 @@ function sqaItemHTML(item, key) {
   const _outerStyle = (_dayZoom
     ? `background:transparent;pointer-events:none;`
     : `background:${color};border-radius:5px;cursor:pointer;`) + _stOutline;
-  const _pill09 = _sqaMode === 'mpp' ? _lpsGoPill09(p, item, key, CW) : '';   // v809
+  const _pill09 = _sqaMode === 'mpp' ? _lpsGoPill09(p, item, key, CW) + _lpsMvMark05(p, item, key) : '';   // v809 · v905: semnul de 10 secunde
   return `<div class="sqaItem${item.fixed && item._lateZl ? ' sqa-fixed-late' : ''}${(window._lpsWaveAncs || []).includes(item._id) ? ' lpsWaveFlash' : ''}${_pill09 ? ' lpsGoBar09' : ''}" data-key="${key}" data-anc="${item._id||''}" data-visr="${_visRatio}"
     style="position:absolute;top:4px;left:${lx}px;width:${w}px;height:${RH-8}px;${_outerStyle};z-index:10;overflow:visible${(window._sqaPdfMode && item.fixed && item._lateZl) ? ';box-sizing:border-box;border:3px solid #DC2626;border-radius:7px' : ''}"
     onmousedown="sqaActMouseDown(event,'${key}')"
@@ -27789,9 +27789,10 @@ function _lpsGoLayer09(wrap) {
   let out = '';
   marks.forEach(m => { const bar = m.closest('.sqaItem'); if (!bar) return; const br = bar.getBoundingClientRect(); if (br.width < 2 || br.height < 2) return;
     let x = br.left - wr.left + (+m.dataset.left || 0);
-    const seg = bar.querySelector('.mppDaySeg[data-date="' + m.dataset.src + '"]'); if (seg) { const sr = seg.getBoundingClientRect(); if (sr.width > 0) x = sr.right - wr.left; }
+    const seg = bar.querySelector('.mppDaySeg[data-date="' + m.dataset.src + '"]'); if (seg) { const sr = seg.getBoundingClientRect(); if (sr.width > 0) x = (m.dataset.why === 'mv') ? sr.left - wr.left + 3 : sr.right - wr.left; }   // v905: semnul de 10 secunde sta deasupra zilei de unde continua
     const base = `position:absolute;top:${Math.round(br.top - wr.top - h * 0.55)}px;left:${Math.round(x - 3)}px;height:${h}px;display:inline-flex;align-items:center;gap:2px;padding:0 ${Math.round(5 * _sqaZoom)}px;border-radius:${h}px;font-size:${fs}px;font-weight:800;line-height:1;white-space:nowrap;pointer-events:auto;border:1.5px solid #fff;box-sizing:border-box;font-family:inherit`;
     const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    if (m.dataset.why === 'mv') { out += `<div class="lpsGo05" data-anc="${bar.dataset.anc || ''}" style="${base};background:#16A34A;color:#fff;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.3)">${esc(m.dataset.t)}</div>`; return; }
     if (m.dataset.why === 'pred') out += `<div class="lpsGo09 lpsGo09w" data-why="pred" data-anc="${bar.dataset.anc || ''}" data-pred="${esc(m.dataset.p)}" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();toast('Întâi reprogramează „' + this.dataset.pred + '&quot; — predecesor cu zi Not done nereprogramată')" title="${esc(m.dataset.t)}" style="${base};background:#94A3B8;color:#fff;cursor:help">⏳</div>`;
     else out += `<div class="lpsGo09" data-why="ok" data-anc="${bar.dataset.anc || ''}" data-tgt="${m.dataset.tgt}" data-key="${esc(m.dataset.key)}" onmousedown="event.stopPropagation()" ondblclick="event.stopPropagation()" onclick="event.stopPropagation();mppLinkGo09(this.dataset.key)" title="${esc(m.dataset.t)}" style="${base};background:#16A34A;color:#fff;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)">→ ${_mtdFmt(m.dataset.tgt)}</div>`; });
   host.innerHTML = out;
@@ -27866,7 +27867,7 @@ function mppTaskApply() {
   { const _wb67 = _mtdWinOpen67(p, c.key, c.item); if (_wb67.length) { document.getElementById('mtdModal')?.remove(); _mtdCtx = null; toast(_mtdWinMsg67(c.item, _wb67), 9000); return; } }
   let _pl81 = null; if (!c.link81) { try { _pl81 = _mtdLinkPlan81(p, c.key, c.item); } catch (e81) { _pl81 = null; } }   // v781: ziua pe care ar propune-o legatura (usa a treia din fereastra de incalcare)
   const _snet081 = c.item.snetD || null;   // v781: ancora dinaintea gestului
-  lpsSnapTake('înainte de reprogramare (drag sarcină)');
+  if (!window._lpsX05Busy) lpsSnapTake('înainte de reprogramare (drag sarcină)');   // v905: nu si la reprogramarea pornita de motor
   sqaSnapshot(c.link81 ? 'reprogramare după legătură' : 'reprogramare sarcină (drag)');
   const moves = [{ from: c.srcIso, to: c.tgtIso }];
   c.queue.forEach(q => { if (q.on && q.newIso && q.newIso !== q.iso) moves.push({ from: q.iso, to: q.newIso }); });
@@ -27983,6 +27984,7 @@ function mppTaskApply() {
     setTimeout(() => { try { lpsMoveSimRender(); } catch (e9) {} }, 30);
     return;
   }
+  if (window._lpsX05Busy) return;   // v905: reprogramarea pornita de motor nu are mesaj propriu (semnul de 10 secunde de pe grid o arata)
   let _where86 = '';   // v786: nebifat, refacerea s-a pus pe ziua legaturii, nu pe cea aleasa — o spunem
   if (!c.link81 && c.tgtUser86 && c.tgtUser86 !== c.tgtIso) _where86 = ' — legătura a așezat-o pe ' + _mtdFmt(c.tgtIso);
   try { window._lpsToastHtml10 = _mtdToastHtml10(p, c, moves, _noAnc81); } catch (e10) { window._lpsToastHtml10 = null; }
@@ -33522,6 +33524,7 @@ function _lpsBilShow(p) {
 // v532: ambalaj pentru reprogramarile din backlog — fotografia + conflictele inainte,
 // motorul, apoi bilantul cu sarcinile omului excluse (pe ele le-a vazut in propunere/toast)
 function _lpsBilWrapPropagate(excludeIds) {
+  if (window._lpsX05Busy) { sqaPropagateAll(window._lpsX05Pin || undefined); return; }   // v905: reprogramare pornita de motor — fara cartonas propriu, cu acelasi nod tinut pe loc
   const p = state.currentProject;
   let b0 = null, c0 = null;
   try { b0 = _lpsBilSnap(p); c0 = _lpsTeamConflictScan(p); } catch (e) {}
@@ -33675,7 +33678,73 @@ function _lpsOpenInWin65(p, key, item, winEndIdx) {
     return Object.keys(item.daily || {}).some(iso => iso <= b && !ex.includes(iso) && _dayOps(item.daily[iso]).some(o => o && !o.status && (o.text || o.trade || o.movedFrom || o.team || o.resp || o.prod || (Array.isArray(o.equip) && o.equip.length) || (Array.isArray(o.actions) && o.actions.some(a => a && (a.text || '').trim())))));
   } catch (e) { return true; }   // la indoiala: sta pe loc (comportamentul vechi al sedintei)
 }
+// ═══ v905 (Dan, 14.12 — „activitatea evaluata isi urmeaza legatura pe loc") ═══
+// Pana acum bara inceputa cu o zi ✗ nereprogramata statea pe loc (v790) si astepta clicul pe pastila verde (v809) sau Finish-ul.
+// Acum: cand legatura ii cere restului o zi mai tarzie, motorul face singur reprogramarea „dupa legatura" (aceeasi ca la pastila:
+// _mtdLinkPlan81 + mppTaskApply), in acelasi pas de Ctrl+Z cu gestul care a pornit recalculul, fara mesaj si fara cartonas propriu.
+// Ce NU se schimba: in sedinta, bara care mai are zile neevaluate in fereastra sta pe loc (poarta v765 e inaintea notarii);
+// bara cu ✗ a carei legatura e respectata nu se atinge (ziua refacerii ramane hotararea omului); „pred" / „contra" / „nozi" raman rosii.
+var _lpsX05 = null;
+function _lpsX05Note(p, anc, succ, req) {
+  try {
+    const rs = _restStartIdx9(p, succ.item); if (rs === null) return;
+    if (Math.round(_sqaPropSnap(Math.max(0, req)) * 7) <= rs) return;   // legatura nu cere nimic
+    (_lpsX05 = _lpsX05 || []).push(anc);
+  } catch (e) {}
+}
+function _lpsX05Run(p, pinnedAnc) {
+  if (window._lpsX05Busy) return;   // trecere pornita chiar de aici: ce noteaza ea se ia in bucla de mai jos
+  let list = _lpsX05; _lpsX05 = null;
+  if (!list || !list.length || _sqaMode !== 'mpp') return;
+  const sk0 = _sqaSkipSnapshot, nr0 = window._lpsNoRender04, g0 = _sqaGridGrew;
+  window._lpsX05Busy = true; window._lpsX05Pin = pinnedAnc || null; _sqaSkipSnapshot = true; window._lpsNoRender04 = true;
+  try {
+    for (let pass = 0; pass < 8 && list && list.length; pass++) {
+      const seen = new Set();
+      list.forEach(anc => {
+        if (seen.has(anc) || anc === pinnedAnc) return; seen.add(anc);
+        const h = _sqaItemByAnc(anc); if (!h || !h.item || !_lpsOpenX90(h.item)) return;
+        const rs0 = _restStartIdx9(p, h.item);
+        const pl = _mtdLinkPlan81(p, h.key, h.item); if (!pl || pl.why !== 'ok') return;
+        _mtdCtx = pl.ctx; _mtdCtx.link81 = { cause: pl.cause };
+        _mtdRecalc(); mppTaskApply();
+        _lpsMvNote05(p, h.item, rs0);
+      });
+      list = _lpsX05; _lpsX05 = null;
+    }
+  } catch (e) {}
+  finally { window._lpsX05Busy = false; window._lpsX05Pin = null; _sqaSkipSnapshot = sk0; window._lpsNoRender04 = nr0; _sqaGridGrew = g0; _lpsX05 = null; }
+}
+// Semnul de 10 secunde de pe activitatea evaluata al carei rest l-a mutat motorul: „24.11 → 26.11" (ziua de unde continua: veche → noua).
+function _lpsMvNote05(p, item, rs0) {
+  try {
+    if (!item || !item._id || rs0 === null || rs0 === undefined) return;
+    const rs1 = _restStartIdx9(p, item); if (rs1 === null || rs1 === rs0) return;
+    const m = (window._lpsMv05 = window._lpsMv05 || {}); const old = m[item._id], now = Date.now();
+    const a = (old && old.b === rs0 && now - old.t < 10000) ? old.a : rs0;   // doua mutari in acelasi gest: de la prima zi la ultima
+    if (a === rs1) { delete m[item._id]; return; }
+    m[item._id] = { a: a, b: rs1, t: now };
+    setTimeout(_lpsMvSweep05, 10050);
+  } catch (e) {}
+}
+function _lpsMvSweep05() {
+  try { const m = window._lpsMv05 || {}; const now = Date.now();
+    Object.keys(m).forEach(id => { if (now - m[id].t >= 10000) delete m[id]; });
+    document.querySelectorAll('.lpsGo05').forEach(x => { if (!m[x.dataset.anc]) x.remove(); });
+  } catch (e) {}
+}
+function _lpsMvMark05(p, item, key) {
+  try {
+    const m = window._lpsMv05 && item && item._id && window._lpsMv05[item._id];
+    if (!m || window._sqaPdfMode || Date.now() - m.t >= 10000) return '';
+    if (_restStartIdx9(p, item) !== m.b) return '';   // anulat sau mutat din nou: semnul nu mai e adevarat
+    const sm = mppStartMonday(p); if (!sm) return '';
+    const iso = i => _pepFmtIso(_lpsAddDays(sm, i)); const f = s => { const q = s.split('-'); return q[2] + '.' + q[1]; };
+    return `<i class="lpsGoM09" hidden data-why="mv" data-key="${key}" data-src="${iso(m.b)}" data-t="${f(iso(m.a))} → ${f(iso(m.b))}"></i>`;
+  } catch (e) { return ''; }
+}
 function sqaPropagateAll(pinnedAnc) { _lpsGoMemo09 = null; _lpsAncMemo14 = null;   /* v809: pastila de pe grid se recalculeaza dupa orice schimbare */
+  if (!window._lpsX05Busy) _lpsX05 = null;   // v905
   const p = state.currentProject;
   if (!p || !p.sqa || !Array.isArray(p.sqa.deps)) return;
   if (_sqaMode !== 'mpp' && _lpsMppData48(p)) { const _m48 = _sqaMode; _sqaMode = 'mpp'; try { return sqaPropagateAll(pinnedAnc); } finally { _sqaMode = _m48; } }   // v748
@@ -33704,7 +33773,7 @@ function sqaPropagateAll(pinnedAnc) { _lpsGoMemo09 = null; _lpsAncMemo14 = null;
   // explicite, dar nu mai ruleaza automat.)
   const _tmScan0 = _lpsTeamConflictScan(p);   // v472/v486: suprapunerile (echipe + utilaje) DINAINTE de recalcul
   const _tmPairs0 = _tmScan0.pairs, _eqPairs0 = _tmScan0.eqPairs;
-  const _bil0 = pinnedAnc ? _lpsBilSnap(p) : null;   // v530: fotografia dinaintea recalculului
+  const _bil0 = (pinnedAnc && !window._lpsX05Busy) ? _lpsBilSnap(p) : null;   // v530: fotografia dinaintea recalculului (v905: nu si in trecerile pornite din _lpsX05Run)
 
   // v412: legaturile „in asteptare" spre milestone (chip „?") devin legaturi REALE —
   // FS confirmat cu lag-ul citit din desen (pozitiile NU se misca la conversie; acelasi
@@ -33806,7 +33875,9 @@ function sqaPropagateAll(pinnedAnc) { _lpsGoMemo09 = null; _lpsAncMemo14 = null;
     // v790 (Dan — punctul H): bara inceputa cu zi ✗ NEreprogramata sta pe loc TOATA (pana acum motorul ii impingea doar zilele
     // ramase si ✗-ul ramanea in urma, fara refacere). Legatura calcata ramane rosie; dupa reprogramare (butonul verde / cu mana)
     // ✗-ul are refacere si bara e mutata din nou de motor, ca oricare alta.
-    if (_sqaItemStarted(succ.item) && _lpsOpenX90(succ.item)) return;
+    // v905 (Dan, 14.12): daca legatura ii cere restului o zi mai tarzie, bara nu mai ramane rosie: dupa trecere, _lpsX05Run o
+    // reprogrameaza „dupa legatura" (refacerea zilei ✗ pe prima zi permisa, restul dupa ea) — ca la clicul pe pastila verde.
+    if (_sqaItemStarted(succ.item) && _lpsOpenX90(succ.item)) { _lpsX05Note(p, anc, succ, req); return; }
     // v598: tamponul v576 scos — bara FIXĂ 📌 se mută de motor ca oricare alta (push, pull,
     // F9). Roșul se rejudecă față de PROMISIUNE (_sqaFixRefreshLate, la final), iar mutarea
     // intră în jurnal prin _fixMoveLog9 (din _sqaMoveItemTo, apelat de _sqaPlacePropagated).
@@ -33822,6 +33893,7 @@ function sqaPropagateAll(pinnedAnc) { _lpsGoMemo09 = null; _lpsAncMemo14 = null;
     // v498 (Etapa 2b): ÎNCEPUTĂ → istoricul rămâne pe loc, doar partea RĂMASĂ se
     // împinge pe prag (despicare cu gol hașurat). Liberă → ASAP exact pe prag.
     if (_sqaItemStarted(succ.item)) {
+      const _rs05 = _restStartIdx9(p, succ.item);   // v905: pentru semnul „24.11 → 26.11"
       let t2 = _sqaPropSnap(Math.max(req, curStart));
       const _np65 = window._lpsPullFloor69; window._lpsPullFloor69 = (_winEnd65 !== null) ? _fl68 : null;   // v765 → v769: in sedinta restul coboara pana la podeaua sedintei (ca barele neincepute, v768)
       try {
@@ -33833,6 +33905,7 @@ function sqaPropagateAll(pinnedAnc) { _lpsGoMemo09 = null; _lpsAncMemo14 = null;
           _sqaPlaceSplitPropagated(succ, t2);
         }
       } finally { window._lpsPullFloor69 = _np65; }
+      _lpsMvNote05(p, succ.item, _rs05);
       return;
     }
     let target = _sqaPropSnap(req);
@@ -33846,6 +33919,7 @@ function sqaPropagateAll(pinnedAnc) { _lpsGoMemo09 = null; _lpsAncMemo14 = null;
   order.forEach(_step69);
   if (window._lpsSplitMoved69) { window._lpsSplitMoved69 = false; order.forEach(_step69); }   // v769: a doua trecere (vezi mai sus) — o singura data
   window._lpsSplitMoved69 = false;
+  _lpsX05Run(p, pinnedAnc);   // v905
 
   // v625: valul — cine s-a miscat fata de fotografia initiala (fara bara mutata de om)
   if (pinnedAnc) {
