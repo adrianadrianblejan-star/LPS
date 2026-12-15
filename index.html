@@ -1500,7 +1500,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v910</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v911</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -8410,6 +8410,7 @@ function _pepFormOpen(e) {
     if (defStart > defEnd) defStart = defEnd;
   }
   const old = document.getElementById('pepFormModal'); if (old) old.remove();
+  window._pepFormNr11 = e ? e.nr : null;   // v911: pentru avertizarea de perioadă
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-backdrop" id="pepFormModal" onclick="if(event.target===this)this.remove()">
       <div class="modal" style="max-width:440px">
@@ -8425,6 +8426,7 @@ function _pepFormOpen(e) {
             <div class="field" style="flex:1"><label>Până la (inclusiv)</label><input type="date" id="pepF_end" value="${defEnd}" oninput="pepFormDays01()" onchange="pepFormDays01()"></div>
           </div>
           <div class="field" style="margin-top:8px"><label>Număr de zile ale PEP-ului</label><input type="text" id="pepF_days" readonly tabindex="-1" style="background:#F1F5F9;font-weight:700;cursor:default"></div>
+          <div id="pepF_warn11"></div>
           <div style="font-size:11px;color:var(--text3);margin-top:4px"><i class="ti ti-info-circle"></i> ${e ? 'Angajamentele, PPC-ul și VSA ședinței se calculează pe această perioadă.' : 'Propus automat: de la ultimul PEP ținut (la primul PEP — de la prima zi cu activități programate), până în ziua dinaintea ședinței. Poți modifica. START va porni direct, fără alte întrebări.'}</div>
         </div>
         <div class="modal-footer">
@@ -8442,6 +8444,59 @@ function pepFormDays01() {
   if (!a || !b) { f.value = '—'; return; }
   const n = Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) + 1;
   f.value = n < 1 ? '— (începutul e după sfârșit)' : (n === 1 ? '1 zi' : n + (n % 100 >= 20 || n % 100 === 0 ? ' de zile' : ' zile')) + ' (de calendar)';
+  pepFormWarn11();
+}
+// v911 (Dan, 15.12 — „la primul PEP să mă avertizeze dacă perioada PEP nu cuprinde tot ce am dezvoltat în MPP"): avertizare pe loc,
+// sub perioadă, cu soluția lângă (butonul pune „De la" unde trebuie). Nu oprește: „Creează" / „Salvează" merg mai departe.
+// Primul PEP: reperul e prima zi cu activități din MPP. PEP-urile următoare: ziua de după sfârșitul PEP-ului dinainte (fără goluri).
+// Se numără ca ședința: activitățile cu zile NEevaluate în zilele rămase pe dinafară (`_pepCollectRange`).
+function _pepFormGap11(p, nr, startIso) {
+  if (!p || !startIso) return null;
+  const fmt = iso => iso.split('-').reverse().join('.');
+  let prev = null;
+  pepEnsureList(p).forEach(x => { if (!x || !x.endIso) return; if (nr != null && !(x.nr < nr)) return; if (!prev || x.endIso > prev.endIso) prev = x; });
+  let dela, prima = false;
+  if (prev) dela = _pepFmtIso(_lpsAddDays(new Date(prev.endIso + 'T00:00:00'), 1));
+  else {
+    prima = true;
+    dela = _pepWithMppData(p, () => {
+      const sm = mppStartMonday(p); if (!sm) return null;
+      const cols = (p.sqa && p.sqa.columns) || []; const ciOf = {}; cols.forEach((c, i) => ciOf[c.id] = i);
+      let min = null;
+      Object.entries((p.sqa && p.sqa.items) || {}).forEach(([k, it]) => { if (!it || it._sf || it.type === 'milestone') return; const ci = ciOf[k.split('__')[1]]; if (ci === undefined) return; const s9 = Math.round((ci + (it.offset || 0)) * 7); if (min === null || s9 < min) min = s9; });
+      return min === null ? null : _pepFmtIso(_lpsAddDays(sm, min));
+    });
+  }
+  if (!dela || startIso <= dela) return null;
+  const panaLa = _pepFmtIso(_lpsAddDays(new Date(startIso + 'T00:00:00'), -1));
+  let n = 0;
+  try { n = new Set(_pepCollectRange(p, dela, panaLa).filter(c => c && !c.status && c.key).map(c => c.key)).size; } catch (e9) { n = 0; }
+  if (!n) return null;
+  const cate = n === 1 ? 'O activitate are' : n + ((n % 100 >= 20 || n % 100 === 0) ? ' de' : '') + ' activități au';
+  return { dela, prima, n,
+    titlu: prima ? 'Perioada nu cuprinde tot planul' : 'Perioada lasă zile neacoperite',
+    text: prima
+      ? 'În MPP, prima zi cu activități e ' + fmt(dela) + '. ' + cate + ' zile înainte de ' + fmt(startIso) + '. Zilele acelea nu vor fi evaluate în nicio ședință și rămân pe loc.'
+      : 'PEP ' + prev.nr + ' se termină pe ' + fmt(prev.endIso) + '. ' + cate + ' zile ' + (dela === panaLa ? 'pe ' + fmt(dela) : 'între ' + fmt(dela) + ' și ' + fmt(panaLa)) + '. Zilele acelea nu vor fi evaluate în nicio ședință și rămân pe loc.',
+    buton: 'Pune „De la" pe ' + fmt(dela) };
+}
+function pepFormWarn11() {
+  const box = document.getElementById('pepF_warn11'); if (!box) return;
+  const st = document.getElementById('pepF_start');
+  let g = null;
+  try { g = _pepFormGap11(state.currentProject, window._pepFormNr11, st ? st.value : ''); } catch (e9) { g = null; }
+  window._pepFormFix11 = g ? g.dela : null;
+  if (st) st.style.outline = g ? '2px solid #d97706' : '';
+  box.innerHTML = g ? `<div style="margin-top:10px;background:#FFFBEB;border:1px solid #F1C36B;border-radius:9px;padding:10px 12px">
+      <div style="font-size:12.5px;font-weight:800;color:#92400e"><i class="ti ti-alert-triangle"></i> ${g.titlu}</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.5">${g.text}</div>
+      <button class="btn btn-sm" style="margin-top:8px;font-weight:700" onclick="pepFormFix11()">${g.buton}</button>
+    </div>` : '';
+}
+function pepFormFix11() {
+  const st = document.getElementById('pepF_start'); if (!st || !window._pepFormFix11) return;
+  st.value = window._pepFormFix11;
+  pepFormDays01();
 }
 function pepFormSave(nr) {
   const p = state.currentProject;
