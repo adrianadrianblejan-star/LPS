@@ -327,6 +327,9 @@
   /* v908: zi NEevaluată din perioada analizată, pe gridul ședinței (4.3) — contur gros + „?" până e evaluată */
   .mppDaySeg.pepNev08::before { content: ''; position: absolute; inset: 0; box-sizing: border-box; border: 3px solid #d97706; box-shadow: inset 0 0 0 1px #fff; z-index: 4; pointer-events: none; }
   .mppDaySeg.pepNev08::after { content: '?'; position: absolute; top: 2px; right: 2px; min-width: 13px; height: 13px; line-height: 13px; border-radius: 8px; background: #fff; border: 1.5px solid #d97706; color: #92400e; font-size: 10px; font-weight: 900; text-align: center; z-index: 4; pointer-events: none; }
+  /* v912: același semn pe rombul milestone-ului neconfirmat din perioada ședinței */
+  .sqaMsItem.pepNev12 > div:first-child > div[style*="rotate(45deg)"] { outline: 3px solid #d97706; outline-offset: 1px; }
+  .sqaMsItem.pepNev12::after { content: '?'; position: absolute; top: -4px; right: -4px; min-width: 13px; height: 13px; line-height: 13px; border-radius: 8px; background: #fff; border: 1.5px solid #d97706; color: #92400e; font-size: 10px; font-weight: 900; text-align: center; z-index: 6; pointer-events: none; }
   /* v773: ziua ✗ aprinsă la click pe un rând din lista de backlog */
   .mppDaySeg.bklFlashDay { outline: 3px solid #0f172a !important; outline-offset: -1px; box-shadow: 0 0 0 4px #facc15, 0 0 16px 7px rgba(250,204,21,.9) !important; overflow: visible !important; z-index: 6; animation: bklPulseDay 0.9s ease infinite; }
   @keyframes bklPulseDay { 50% { box-shadow: 0 0 0 4px rgba(250,204,21,.45), 0 0 10px 3px rgba(250,204,21,.4); } }
@@ -1500,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v911</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v912</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -4613,6 +4616,20 @@ function pepCollectMilestones(p, sIso, eIso) {
     return out;
   });
 }
+// v912 (Dan, 15.12 — „aceleași principii de la Activități trebuie să le implementăm și la milestone-uri"):
+// milestone-urile NEconfirmate din perioada ședinței. Ședința le cere ca pe sarcinile neevaluate:
+// rând + listă la 4.9, oprirea de la FINISH, semn pe gridul de la 4.3.
+function _pepMsNec12(p, idx) {
+  const e = pepEntry(p, idx);
+  if (!e || !e.startIso || !e.endIso) return [];
+  try { return pepCollectMilestones(p, e.startIso, e.endIso).filter(m => !m.status); } catch (e9) { return []; }
+}
+// Textul „ce a rămas" (FINISH, mesajul de oprire): sarcini neevaluate și/sau milestone-uri neconfirmate.
+function _pepRamas12(nev, nm) {
+  const a = nev ? (nev === 1 ? 'o sarcină neevaluată' : nev + ' sarcini neevaluate') : '';
+  const b = nm ? (nm === 1 ? 'un milestone neconfirmat' : nm + ' milestone-uri neconfirmate') : '';
+  return ((nev + nm) === 1 ? 'a rămas ' : 'au rămas ') + [a, b].filter(Boolean).join(' și ');
+}
 function pepEffectiveWindow(p, idx) {
   const base = pepBaseWindow(p, idx);
   return base ? { start: base.start, end: base.end, includes: [idx] } : null;
@@ -5035,6 +5052,7 @@ function _pepTourStats() {
 function _pepNevMark08() {
   try {
     document.querySelectorAll('.mppDaySeg.pepNev08').forEach(n => { n.classList.remove('pepNev08'); if (n.dataset.t08 !== undefined) { n.title = n.dataset.t08; delete n.dataset.t08; } });
+    document.querySelectorAll('.sqaMsItem.pepNev12').forEach(n => { n.classList.remove('pepNev12'); n.removeAttribute('title'); });
     const t = _pepGridTour;
     if (!t || t.step !== 2 || window._sqaPdfMode) return;
     const p = state.currentProject;
@@ -5045,6 +5063,11 @@ function _pepNevMark08() {
       const el = document.querySelector('.sqaItem[data-key="' + k.replace(/"/g, '\\"') + '"]');
       if (!el) return;
       m[k].forEach(iso => { const sg = el.querySelector('.mppDaySeg[data-date="' + iso + '"]'); if (sg) { sg.classList.add('pepNev08'); sg.dataset.t08 = sg.title; sg.title = 'NEEVALUATĂ în perioada ședinței — clic pentru evaluare · ' + sg.title; } });
+    });
+    // v912: și rombul milestone-ului neconfirmat din perioadă
+    _pepMsNec12(p, t.idx).forEach(m => {
+      const el = document.querySelector('.sqaMsItem[data-key="' + String(m.key).replace(/"/g, '\\"') + '"][data-idx="' + m.idx + '"]');
+      if (el) { el.classList.add('pepNev12'); el.title = 'Milestone NECONFIRMAT în perioada ședinței — clic pentru evaluare'; }
     });
   } catch (e) {}
 }
@@ -5380,7 +5403,8 @@ function pepFinishMeeting(idx, _okBkl09) {
   { // v908 (Dan, 15.12 — „să mă oprească, dar să îmi dea și o soluție"): cu sarcini NEevaluate rămase în perioadă, ședința nu se închide.
     // Mesajul rămâne pe ecran, sub buton, iar soluția e lista de deasupra lui (Done / Not done / Pe grid).
     const _ne08 = pepCollectCommitments(p, idx).filter(c => c && !c.status).length;
-    if (_ne08) {
+    const _nm12 = _pepMsNec12(p, idx).length;   // v912: la fel și cu milestone-uri neconfirmate în perioadă
+    if (_ne08 || _nm12) {
       clearTimeout(_tv08);
       if (_bs08) { const _e = pepEntry(p, idx); if (_e) delete _e.backlogSnap; }
       window._pepFinStop08 = idx;
@@ -7548,22 +7572,25 @@ function renderPEP() {
       const _nd = _ppcAll.filter(c => c.status === 'notdone').length;
       const _bkl = _vsaCollectBacklog(p).length;
       const _inl07 = !locked;   // v907: ședința deschisă (sau deblocată pentru corecții) → neevaluatele se evaluează pe loc, în listă
-      if (!_nev || _dSel.finishedAt) { if (window._pepFinStop08 === sel.idx) window._pepFinStop08 = null; }   // v908: oprirea de la FINISH ține cât mai e ceva neevaluat
+      const _msP12 = (() => { try { return pepCollectMilestones(p, _dSel.startIso, _dSel.endIso); } catch (e9) { return []; } })();   // v912: milestone-urile perioadei
+      const _ms12 = _msP12.filter(m => !m.status), _nm = _ms12.length;
+      if ((!_nev && !_nm) || _dSel.finishedAt) { if (window._pepFinStop08 === sel.idx) window._pepFinStop08 = null; }   // v908: oprirea de la FINISH ține cât mai e ceva neevaluat
       const _stop08 = window._pepFinStop08 === sel.idx;
-      const _lst07 = _inl07 ? _pepCloseUnevalHTML07(p, sel.idx, _ppcAll.filter(c => !c.status && c.key), _stop08) : '';
+      const _lst07 = _inl07 ? _pepCloseUnevalHTML07(p, sel.idx, _ppcAll.filter(c => !c.status && c.key), _stop08, _ms12) : '';
       stepInner = `<div style="max-width:${_inl07 ? 680 : 520}px;margin:0 auto;padding:1.5rem 0">
         <div style="font-size:15px;font-weight:800;margin-bottom:14px"><i class="ti ti-flag-check" style="color:#16a34a"></i> Închiderea ședinței</div>
         <div style="border:.5px solid var(--border);border-radius:11px;overflow:hidden;margin-bottom:16px">
           <div ${(_nev && !_lst07) ? `onclick="pepShowUnevalMeet(${sel.idx})" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" title="Click — lista sarcinilor neevaluate, cu deschiderea zilei"` : ''} style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:.5px solid var(--border)${(_nev && !_lst07) ? ';cursor:pointer' : ''}"><i class="ti ${_nev ? 'ti-alert-circle" style="color:#d97706' : 'ti-circle-check" style="color:#16a34a'}"></i><span style="font-size:12.5px;flex:1">Sarcini neevaluate în fereastră</span><b style="font-size:13px;color:${_nev ? '#d97706' : '#16a34a'}">${_nev}</b>${(_nev && !_lst07) ? '<i class="ti ti-chevron-right" style="color:var(--text3);font-size:13px"></i>' : ''}</div>
+          ${_msP12.length ? `<div id="pepClose12Ms" style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:.5px solid var(--border)"><i class="ti ${_nm ? 'ti-alert-circle" style="color:#d97706' : 'ti-circle-check" style="color:#16a34a'}"></i><span style="font-size:12.5px;flex:1">Milestone-uri neconfirmate în fereastră</span><b style="font-size:13px;color:${_nm ? '#d97706' : '#16a34a'}">${_nm}</b></div>` : ''}
           <div ${_nd ? `onclick="pepGuideGo(${sel.idx},4)" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" title="Click — 4.5 Concluzii: Not Done-urile desfăcute pe motive și trade-uri"` : ''} style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:.5px solid var(--border)${_nd ? ';cursor:pointer' : ''}"><i class="ti ti-x" style="color:#dc2626"></i><span style="font-size:12.5px;flex:1">Not Done în fereastră</span><b style="font-size:13px">${_nd}</b>${_nd ? '<i class="ti ti-chevron-right" style="color:var(--text3);font-size:13px"></i>' : ''}</div>
           <div id="pepClose09Bkl" ${_bkl ? `onclick="${locked ? 'pepGuideGo(' + sel.idx + ',5)' : 'pepBkl49Go09(' + sel.idx + ')'}" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" title="Click — 4.6 Backlog, pe grid, pentru reprogramarea restanțelor"` : ''} style="display:flex;align-items:center;gap:10px;padding:10px 14px${_bkl ? ';cursor:pointer' : ''}"><i class="ti ti-alert-circle" style="color:${_bkl ? '#d97706' : '#16a34a'}"></i><span style="font-size:12.5px;flex:1">Restanțe nereprogramate (backlog)</span>${(_bkl && !locked) ? `<button class="btn btn-sm" style="flex-shrink:0;font-weight:700" title="Mergi la 4.6 Backlog, pe grid; de acolo te întorci la 4.9 Închidere" onclick="event.stopPropagation();pepBkl49Go09(${sel.idx})"><i class="ti ti-layout-grid"></i> Reprogramează la 4.6</button>` : ''}<b style="font-size:13px;color:${_bkl ? '#d97706' : '#16a34a'}">${_bkl}</b>${_bkl ? '<i class="ti ti-chevron-right" style="color:var(--text3);font-size:13px"></i>' : ''}</div>
         </div>
         ${_lst07}
         ${(_nev && !_lst07) ? `<div style="font-size:11.5px;color:#B45309;margin-bottom:14px"><i class="ti ti-info-circle"></i> Recomandat: rezolvă neevaluatele la 4.3 Analiza săpt. înainte de închidere.</div>` : ''}
-        ${_dSel.finishedAt ? `<button class="btn" style="width:100%;justify-content:center;background:#d97706;color:white;border:none;font-weight:800;padding:11px" onclick="pepToggleLock(${sel.idx})"><i class="ti ti-lock"></i> Închide la loc ședința PEP ${sel.idx} (corecții terminate)</button>` : `<button class="btn" style="width:100%;justify-content:center;background:#dc2626;color:white;border:none;font-weight:800;padding:11px" onclick="pepFinishMeeting(${sel.idx})"><span style="display:flex;flex-direction:column;align-items:center;gap:2px"><span><i class="ti ti-flag-check"></i> FINISH — închide ședința PEP ${sel.idx}</span>${_nev ? `<span id="pepClose07Rest" style="font-size:11px;font-weight:600;opacity:.92">${_nev === 1 ? 'a rămas o sarcină neevaluată' : 'au rămas ' + _nev + ' sarcini neevaluate'}</span>` : ''}</span></button>`}
+        ${_dSel.finishedAt ? `<button class="btn" style="width:100%;justify-content:center;background:#d97706;color:white;border:none;font-weight:800;padding:11px" onclick="pepToggleLock(${sel.idx})"><i class="ti ti-lock"></i> Închide la loc ședința PEP ${sel.idx} (corecții terminate)</button>` : `<button class="btn" style="width:100%;justify-content:center;background:#dc2626;color:white;border:none;font-weight:800;padding:11px" onclick="pepFinishMeeting(${sel.idx})"><span style="display:flex;flex-direction:column;align-items:center;gap:2px"><span><i class="ti ti-flag-check"></i> FINISH — închide ședința PEP ${sel.idx}</span>${(_nev || _nm) ? `<span id="pepClose07Rest" style="font-size:11px;font-weight:600;opacity:.92">${_pepRamas12(_nev, _nm)}</span>` : ''}</span></button>`}
         ${_stop08 ? `<div id="pepFinStop08" style="margin-top:10px;border:1px solid #d97706;background:rgba(217,119,6,.1);border-radius:9px;padding:10px 14px">
-          <div style="font-size:13px;font-weight:800;color:#92400e"><i class="ti ti-alert-triangle"></i> Ședința nu se închide: ${_nev === 1 ? 'a rămas o sarcină neevaluată' : 'au rămas ' + _nev + ' sarcini neevaluate'}.</div>
-          <div style="font-size:12px;color:var(--text2);margin-top:3px">${_lst07 ? 'Sunt în lista de mai sus. Evaluează-le acolo sau caută-le cu „Pe grid".' : 'Deschide lista din rândul „Sarcini neevaluate" de mai sus și evaluează-le.'}</div>
+          <div style="font-size:13px;font-weight:800;color:#92400e"><i class="ti ti-alert-triangle"></i> Ședința nu se închide: ${_pepRamas12(_nev, _nm)}.</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:3px">${_lst07 ? ((!_nev && _nm === 1) ? 'E în lista de mai sus. Evaluează-l acolo sau caută-l cu „Pe grid".' : 'Sunt în lista de mai sus. Evaluează-le acolo sau caută-le cu „Pe grid".') : 'Deschide lista din rândul „Sarcini neevaluate" de mai sus și evaluează-le.'}</div>
         </div>` : ''}
       </div>`;
     }
@@ -9724,11 +9751,35 @@ function pepUnevalGo(encKey, iso) {
 let _pepCloseNd07 = null;     // rândul cu motivele deschise: key|iso|oi
 let _pepCloseLast07 = null;   // ultima evaluare făcută de aici — pentru „Anulează" (pe ecranul ședinței nu există Ctrl+Z)
 function _pepCloseId07(c) { return encodeURIComponent(c.key) + '|' + c.iso + '|' + c.oi; }
-function _pepCloseUnevalHTML07(p, idx, list, stop) {
+function _pepCloseUnevalHTML07(p, idx, list, stop, msList) {
   _sqaEnsureVsaReasons(p);
   const reasons = (p.vsaReasons || []).filter(r => !_vsaIsAheadReason(r));
   const q = t => String(t || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-  const rows = list.slice().sort((a, b) => a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0).map(c => {
+  // v912: milestone-urile neconfirmate din perioadă — primele în listă, cu aceleași butoane ca sarcinile
+  const zile12 = ['D', 'L', 'Ma', 'Mi', 'J', 'V', 'S'];
+  const rowsMs = (msList || []).slice().sort((a, b) => a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0).map(m => {
+    const enc = encodeURIComponent(m.key), id = 'ms|' + enc + '|' + m.idx, args = `${idx},'${enc}',${m.idx},'${m.iso}'`;
+    const open = _pepCloseNd07 === id;
+    const pr = m.iso.split('-').map(Number); const dd = new Date(pr[0], pr[1] - 1, pr[2]);
+    const sub = ['Milestone', m.trade, m.responsible].filter(Boolean).join(' · ');
+    return `<div class="pepClose07Row pepClose12MsRow" data-id="${id}" style="padding:8px 12px;border-bottom:.5px solid var(--border)${open ? ';background:rgba(220,38,38,.05)' : ''}">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="width:62px;flex-shrink:0;font-size:11px;font-weight:800;color:var(--text2)">${zile12[dd.getDay()] + ' ' + dd.getDate() + '.' + String(pr[1]).padStart(2, '0')}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">◆ ${_dupEsc(m.desc || m.trade || '(fără nume)')}</div>
+            <div style="font-size:10.5px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_dupEsc(sub)}</div>
+          </div>
+          <button class="btn btn-sm" title="Arată milestone-ul pe grid" aria-label="Arată milestone-ul pe grid" style="flex-shrink:0;color:var(--text2)" onclick="pepMsGrid12(${idx},'${enc}',${m.idx})"><i class="ti ti-map-pin"></i> Pe grid</button>
+          <button class="btn btn-sm" style="flex-shrink:0;background:#16a34a;border-color:#16a34a;color:white;font-weight:700" onclick="pepCloseMsEval12(${args},'done','')"><i class="ti ti-check"></i> Done</button>
+          <button class="btn btn-sm" style="flex-shrink:0;border-color:#dc2626;color:#dc2626;font-weight:700${open ? ';background:rgba(220,38,38,.12)' : ''}" onclick="pepCloseNd07('${id}')"><i class="ti ti-x"></i> Not done</button>
+        </div>
+        ${open ? `<div style="margin-top:8px;padding-left:72px">
+          <div style="font-size:11px;font-weight:700;color:#dc2626;margin-bottom:6px">Not done — alege motivul:</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${reasons.map(r => `<button class="btn btn-sm" style="border-color:#FCA5A5;color:#dc2626;white-space:normal;text-align:left" onclick="pepCloseMsEval12(${args},'notdone','${q(r)}')">${_dupEsc(r)}</button>`).join('')}</div>
+        </div>` : ''}
+      </div>`;
+  }).join('');
+  const rows = rowsMs + list.slice().sort((a, b) => a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0).map(c => {
     const id = _pepCloseId07(c), args = `${idx},'${encodeURIComponent(c.key)}','${c.iso}',${c.oi}`;
     const open = _pepCloseNd07 === id;
     const sub = [c.activity !== c.text ? c.activity : c.trade, c.sector, c.resp].filter(Boolean).join(' · ');
@@ -9799,9 +9850,59 @@ function pepCloseEval07(idx, encKey, iso, oi, act, reason) {
   saveProjects();
   _pepCloseRedraw07();
 }
+// v912: evaluarea milestone-ului din lista de la 4.9 — aceeași scriere ca în fișa lui (statusul, motivul, „neîndeplinit", jurnalul).
+// Data lui nu se schimbă de aici.
+function _pepMsAt12(p, key, mi) {
+  const l = ((p.sqa && p.sqa.milestones) || {})[key];
+  return Array.isArray(l) ? (l[mi] || null) : (mi === 0 ? (l || null) : null);
+}
+function pepCloseMsEval12(idx, encKey, mi, iso, act, reason) {
+  const key = decodeURIComponent(encKey);
+  const p = state.currentProject;
+  if (act === 'notdone' && !reason) return;
+  { const an0 = _pepAnNr; _pepAnNr = null; let okG = true; try { okG = _pepEvalGuard9(iso, act); } finally { _pepAnNr = an0; } if (!okG) return; }   // ședința închisă → mesajul îl dă zăvorul
+  try { sqaSnapshot('evaluare milestone (ședință PEP)'); } catch (e9) {}
+  let f = null;
+  _pepWithMppData(p, () => {
+    const ms = _pepMsAt12(p, key, mi);
+    if (!ms || ms.status) return;
+    const prev = JSON.stringify({ status: ms.status, reason: ms.reason, missed: ms.missed, hist: ms.hist, promisD: ms.promisD });
+    ms.status = act;
+    if (act === 'notdone') { ms.reason = reason; ms.missed = true; } else delete ms.reason;
+    _msHistLog(ms, act === 'notdone' ? 'notdone' : 'done', ms.date || iso, ms.date || iso, ms.reason);
+    f = { prev, msId: ms._id || '', desc: ms.desc || ms.trade || '' };
+  });
+  if (!f) return;
+  const d = iso.split('-');
+  _pepCloseLast07 = { idx, ms: true, key, mi, msId: f.msId, prev: f.prev, act, reason: reason || '', lbl: d[2] + '.' + d[1] + ' · ◆ ' + f.desc };
+  _pepCloseNd07 = null;
+  saveProjects();
+  _pepCloseRedraw07();
+}
+function pepMsGrid12(idx, encKey, mi) {   // „Pe grid": gridul ședinței (4.3), oprit pe romb
+  const p = state.currentProject;
+  const ms = _pepWithMppData(p, () => _pepMsAt12(p, decodeURIComponent(encKey), mi));
+  const anc = ms && ms._id;
+  try { pepOpenStepGrid(idx, 2); } catch (e9) {}
+  if (!anc) { toast('Milestone-ul nu are identificator — caută-l pe grid după dată'); return; }
+  setTimeout(() => { try { mppRepGotoAct(anc); } catch (e9) {} }, 500);
+}
 function pepCloseUndo07() {
   const L = _pepCloseLast07; _pepCloseLast07 = null;
   const p = state.currentProject;
+  if (L && L.ms) {   // v912: ultima evaluare a fost a unui milestone → redevine neconfirmat, cu jurnalul lui dinainte
+    let ok = false;
+    _pepWithMppData(p, () => {
+      const ms = _pepMsAt12(p, L.key, L.mi);
+      if (!ms || (L.msId && ms._id !== L.msId)) return;
+      const v = JSON.parse(L.prev);
+      ['status', 'reason', 'missed', 'hist', 'promisD'].forEach(k => { if (v[k] === undefined) delete ms[k]; else ms[k] = v[k]; });
+      ok = true;
+    });
+    if (ok) saveProjects(); else toast('Evaluarea nu mai poate fi anulată de aici — corecteaz-o pe grid');
+    _pepCloseRedraw07();
+    return;
+  }
   const it = L ? (p.sqa.items || {})[L.key] : null;
   const cell = it && it.daily ? it.daily[L.iso] : null;
   const ops = cell && Array.isArray(cell.ops) ? cell.ops : null;
