@@ -1500,7 +1500,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v909</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v910</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -5429,8 +5429,18 @@ function _lpsF9Win9(p) {
   try { pepEnsureList(p).forEach(e => { if (e && e.finishedAt && (!best || String(e.finishedAt) > String(best.finishedAt))) best = e; }); } catch (e9) {}
   return best ? { s: best.startIso || '', e: best.endIso || '' } : { s: '', e: '' };
 }
-function _lpsF9Cands9(p) {
+// v910 (Dan, 15.12 — „nu umbli la ele dacă sunt în afara PEP, nici cu Adu la zi"): perioadele ANALIZATE = ale ședințelor pornite sau închise.
+// Ce a rămas în urmă doar în afara lor (dinaintea primului PEP, între perioade, după ultima până la Data de referință) NU se aduce la zi:
+// nu apare în listă, nu se numără pe butonul plutitor și „Aplică" o lasă pe loc. La fel activitățile și milestone-urile.
+function _lpsF9Per10(p) {
   const out = [];
+  try { pepEnsureList(p).forEach(e => { if (e && (e.startedAt || e.finishedAt) && e.startIso && e.endIso) out.push([e.startIso, e.endIso]); }); } catch (e9) {}
+  return out;
+}
+function _lpsF9Cands9(p, _tot10) {   // _tot10 = true → și cele din afara perioadelor analizate (pentru „Aplică": rămân pe loc)
+  const out = [];
+  const per10 = _tot10 ? [] : _lpsF9Per10(p);
+  const inPer10 = (a, b) => !per10.length || per10.some(q => a <= q[1] && b >= q[0]);   // fără nicio perioadă cu date → ca înainte
   const _m0 = _sqaMode; _sqaMode = 'mpp';
   try {
     const ddW = _lpsDataDateW(p); const sm = mppStartMonday(p);
@@ -5445,11 +5455,13 @@ function _lpsF9Cands9(p) {
       if (!_sqaItemStarted(it)) {
         const cur = ci + (it.offset || 0); if (cur >= ddW - 1e-9) return;
         const curIso = iso(Math.round(cur * 7));
+        if (!inPer10(curIso, iso(Math.min(Math.round(ddW * 7), Math.round(cur * 7) + Math.round((it.span || 1) * 7)) - 1))) return;   // v910: zilele ei din urmă sunt toate în afara perioadelor analizate
         out.push({ id: it._id, kind: 'item', key: k, label: _sqaAncLbl(it._id), loc: _sqaAncLoc9(it._id), curIso, tgtIso: ddIso, why: 'neîncepută', linked, inWin: !win.s || curIso >= win.s });
       } else {
         const rs = _restStartIdx9(p, it); if (rs === null) return;
         let t = ddW; const sn = _snetW9(p, it); if (sn !== null && sn > t) t = sn;
         const tIdx = Math.round(t * 7); if (rs >= tIdx) return;
+        if (!inPer10(iso(rs), iso(Math.min(tIdx, Math.round((ci + (it.offset || 0)) * 7) + Math.round((it.span || 1) * 7)) - 1))) return;   // v910: restul din urmă e în afara perioadelor analizate (îl evaluează PEP-ul următor)
         // cate zile de rest (active, neevaluate, fara gol) are bara
         let nRest = 0;
         try { const s9 = Math.round((ci + (it.offset || 0)) * 7), n9 = Math.round((it.span || 1) * 7), wd9 = _sqaItemWorkDays(p, it), ex9 = new Set(it.excludedDays || []), gp9 = new Set(it._gapDays || []), wk9 = _sqaWorkedSet(it), ga9 = _lpsGapAuto9(p, it);
@@ -5462,6 +5474,7 @@ function _lpsF9Cands9(p) {
       if (!ms || ms.status || !ms._id) return;
       const pos = _sqaAncPos(ms._id); if (!pos || pos.startW >= ddW - 1e-9) return;
       const curIso = iso(Math.round(pos.startW * 7));
+      if (!inPer10(curIso, curIso)) return;   // v910: milestone-ul e în afara perioadelor analizate — același principiu ca la activități
       out.push({ id: ms._id, kind: 'ms', key: null, label: _sqaAncLbl(ms._id), loc: _sqaAncLoc9(ms._id), curIso, tgtIso: ddIso, why: 'milestone', linked: false, inWin: !win.s || curIso >= win.s });
     }); });
   } catch (e9) {} finally { _sqaMode = _m0; }
@@ -5491,6 +5504,7 @@ function lpsF9Goto(id) {
 function lpsF9ApplyList() {
   const cands = window._lpsF9List9 || [];
   const skip = new Set(cands.filter(c => !_lpsF9Checked9(c)).map(c => c.id));
+  { const _in10 = new Set(cands.map(c => c.id)); try { _lpsF9Cands9(state.currentProject, true).forEach(c => { if (!_in10.has(c.id)) skip.add(c.id); }); } catch (e9) {} }   // v910: ce e în afara perioadelor analizate rămâne pe loc
   const f = document.getElementById('lpsF9Float9'); if (f) f.remove();
   window._lpsF9On9 = new Set(); window._lpsF9Off9 = new Set();
   lpsF9Go(skip);
@@ -5508,7 +5522,7 @@ function lpsF9Offer() {
   const cands = _lpsF9Cands9(p); window._lpsF9List9 = cands;
   const win = _lpsF9Win9(p);
   const old = document.getElementById('lpsF9Modal'); if (old) old.remove();
-  if (!cands.length) { const f = document.getElementById('lpsF9Float9'); if (f) f.remove(); toast('✅ Nimic rămas în urma Datei de referință (' + fmt9(ddIso) + ') — planul e la zi'); return; }
+  if (!cands.length) { const f = document.getElementById('lpsF9Float9'); if (f) f.remove(); toast(_lpsF9Cands9(p, true).length ? '✅ Nimic de adus la zi în perioadele analizate' : '✅ Nimic rămas în urma Datei de referință (' + fmt9(ddIso) + ') — planul e la zi'); return; }
   const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const row = c => `<label style="display:flex;align-items:flex-start;gap:9px;padding:6px 8px;border-bottom:.5px solid var(--border);cursor:pointer" onmouseover="this.style.background='rgba(24,95,165,.06)'" onmouseout="this.style.background=''">
       <input type="checkbox" id="f9c_${c.id}" ${_lpsF9Checked9(c) ? 'checked' : ''} onchange="lpsF9Toggle('${c.id}', this.checked)" style="margin-top:3px;width:16px;height:16px;flex:none">
