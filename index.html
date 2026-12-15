@@ -1500,7 +1500,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v908</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v909</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -5174,6 +5174,32 @@ function _pepFila84(k) {   // v884: pasul k al sedintei (1–8) poarta numele fi
   const st = _PEP_STEPS[k - 1];
   return '4.' + (k + 1) + (st ? ' ' + st.lbl : '');
 }
+let _pepBkl49_09 = null;   // v909: nr. ședinței, cât durează saltul 4.9 → 4.6
+// v909 (Dan, 15.12 — „facem drumul 4.9-4.6-4.9"): de la 4.9 Închidere la 4.6 Backlog pe grid, cu întoarcere la 4.9.
+function pepBkl49Go09(idx) {
+  const m = document.getElementById('pepFinBkl09'); if (m) m.remove();
+  _pepBkl49_09 = idx;
+  pepGuideGo(idx, 5);
+}
+// v909: FINISH cu restanțe nereprogramate — spune câte sunt și oferă drumul spre 4.6; nu oprește închiderea.
+function _pepFinBklAsk09(idx, n) {
+  const o = document.getElementById('pepFinBkl09'); if (o) o.remove();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal-backdrop" id="pepFinBkl09" style="z-index:650">
+      <div class="modal" style="max-width:540px;border-top:4px solid #d97706">
+        <div class="modal-header">
+          <div class="modal-title" style="display:flex;align-items:center;gap:10px"><i class="ti ti-alert-circle" style="font-size:20px;color:#d97706"></i> ${n === 1 ? 'A rămas o restanță nereprogramată' : 'Au rămas ' + n + ' restanțe nereprogramate'}</div>
+          <button class="btn btn-sm" title="Închide fereastra — ședința rămâne deschisă" aria-label="Închide fereastra" onclick="closeModal('pepFinBkl09')"><i class="ti ti-x"></i></button>
+        </div>
+        <div style="font-size:12.5px;color:var(--text2);line-height:1.55">Sunt zile <b>Not done</b> care nu au încă o zi nouă în plan. Le poți reprograma acum, la <b>4.6 Backlog</b>, și te întorci aici. Dacă închizi ședința așa, rămân în lista de Backlog.</div>
+        <div style="font-size:11.5px;color:var(--text3);margin-top:8px">După închidere, ședința se poate doar citi; corecțiile se fac prin „Deblochează".</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px">
+          <button class="btn" onclick="closeModal('pepFinBkl09');pepFinishMeeting(${idx},true)">Închide ședința PEP ${idx}</button>
+          <button class="btn btn-primary" style="font-weight:700" onclick="pepBkl49Go09(${idx})"><i class="ti ti-layout-grid"></i> Reprogramează la 4.6</button>
+        </div>
+      </div>
+    </div>`);
+}
 function pepGuideGo(idx, step) {
   const p = state.currentProject;
   const d = pepData(p, idx);
@@ -5189,10 +5215,12 @@ function pepGuideGo(idx, step) {
   if (d.guideStep === 5) {
     // Pasul 5 = reprogramarea restanțelor PE GRID: comută pe MPP-zile cu paleta de backlog andocată.
     // La închiderea paletei (X) → revenire în ședință, direct la pasul 6 (Action Plan).
-    _pepBacklogFromStep5 = { idx };
+    _pepBacklogFromStep5 = { idx, din49: _pepBkl49_09 === idx };   // v909: venit de la 4.9 → butonul de jos și X te întorc la 4.9
+    _pepBkl49_09 = null;
     openVsaBacklogPanel();
     return;
   }
+  _pepBkl49_09 = null;
   renderPEP();
 }
 function pepGuideExit() { _pepGuideOff = true; _pepSection = 'graf'; renderPEP(); }   // v508: butonul se numește „Dashboard" → aterizezi mereu pe Dashboard (din v822: graficele, sub urechea Dashboard › Indicatori PEP)
@@ -5318,7 +5346,7 @@ function _lpsFinishRepro04(p, ancs) {
     }
   } finally { _sqaMode = m0; _sqaSkipSnapshot = sk0; window._lpsNoRender04 = false; }
 }
-function pepFinishMeeting(idx) {
+function pepFinishMeeting(idx, _okBkl09) {
   const _tv08 = setTimeout(() => { try { _lpsFinishViolModal9(); } catch (e9) {} }, 400);   // v742: lista, dupa fluxul de Finish
   let _bs08 = false;   // v908: fotografia backlogului făcută de ACEASTĂ apăsare (se dă înapoi dacă închiderea e oprită)
   { const _p = state.currentProject; const _e = pepEntry(_p, idx); if (_e && !Array.isArray(_e.backlogSnap)) { _e.backlogSnap = _pepBacklogCollect(_p, _e); _bs08 = true; } }
@@ -5364,7 +5392,16 @@ function pepFinishMeeting(idx) {
     }
     window._pepFinStop08 = null;
   }
-  if (!confirm('Închizi ședința PEP ' + idx + '?\nDupă FINISH, ședința devine document închis (read-only). Corecțiile ulterioare se fac doar prin „Deblochează".')) return;
+  if (!_okBkl09) {   // v909: cu restanțe nereprogramate, întrebarea de închidere spune câte sunt și are drumul spre 4.6 (nu oprește)
+    const _nb09 = _vsaCollectBacklog(p).length;
+    if (_nb09) {
+      clearTimeout(_tv08);
+      if (_bs08) { const _e = pepEntry(p, idx); if (_e) delete _e.backlogSnap; }   // fotografia backlogului se face la apăsarea care chiar închide
+      _pepFinBklAsk09(idx, _nb09);
+      return;
+    }
+  }
+  if (!_okBkl09 && !confirm('Închizi ședința PEP ' + idx + '?\nDupă FINISH, ședința devine document închis (read-only). Corecțiile ulterioare se fac doar prin „Deblochează".')) return;
   lpsSnapTake('înainte de FINISH PEP ' + idx);
   d.finishedAt = new Date().toISOString();
   delete d.unlocked;
@@ -7505,7 +7542,7 @@ function renderPEP() {
         <div style="border:.5px solid var(--border);border-radius:11px;overflow:hidden;margin-bottom:16px">
           <div ${(_nev && !_lst07) ? `onclick="pepShowUnevalMeet(${sel.idx})" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" title="Click — lista sarcinilor neevaluate, cu deschiderea zilei"` : ''} style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:.5px solid var(--border)${(_nev && !_lst07) ? ';cursor:pointer' : ''}"><i class="ti ${_nev ? 'ti-alert-circle" style="color:#d97706' : 'ti-circle-check" style="color:#16a34a'}"></i><span style="font-size:12.5px;flex:1">Sarcini neevaluate în fereastră</span><b style="font-size:13px;color:${_nev ? '#d97706' : '#16a34a'}">${_nev}</b>${(_nev && !_lst07) ? '<i class="ti ti-chevron-right" style="color:var(--text3);font-size:13px"></i>' : ''}</div>
           <div ${_nd ? `onclick="pepGuideGo(${sel.idx},4)" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" title="Click — 4.5 Concluzii: Not Done-urile desfăcute pe motive și trade-uri"` : ''} style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:.5px solid var(--border)${_nd ? ';cursor:pointer' : ''}"><i class="ti ti-x" style="color:#dc2626"></i><span style="font-size:12.5px;flex:1">Not Done în fereastră</span><b style="font-size:13px">${_nd}</b>${_nd ? '<i class="ti ti-chevron-right" style="color:var(--text3);font-size:13px"></i>' : ''}</div>
-          <div ${_bkl ? `onclick="pepGuideGo(${sel.idx},5)" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" title="Click — 4.6 Backlog, pe grid, pentru reprogramarea restanțelor"` : ''} style="display:flex;align-items:center;gap:10px;padding:10px 14px${_bkl ? ';cursor:pointer' : ''}"><i class="ti ti-alert-circle" style="color:${_bkl ? '#d97706' : '#16a34a'}"></i><span style="font-size:12.5px;flex:1">Restanțe nereprogramate (backlog)</span><b style="font-size:13px;color:${_bkl ? '#d97706' : '#16a34a'}">${_bkl}</b>${_bkl ? '<i class="ti ti-chevron-right" style="color:var(--text3);font-size:13px"></i>' : ''}</div>
+          <div id="pepClose09Bkl" ${_bkl ? `onclick="${locked ? 'pepGuideGo(' + sel.idx + ',5)' : 'pepBkl49Go09(' + sel.idx + ')'}" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" title="Click — 4.6 Backlog, pe grid, pentru reprogramarea restanțelor"` : ''} style="display:flex;align-items:center;gap:10px;padding:10px 14px${_bkl ? ';cursor:pointer' : ''}"><i class="ti ti-alert-circle" style="color:${_bkl ? '#d97706' : '#16a34a'}"></i><span style="font-size:12.5px;flex:1">Restanțe nereprogramate (backlog)</span>${(_bkl && !locked) ? `<button class="btn btn-sm" style="flex-shrink:0;font-weight:700" title="Mergi la 4.6 Backlog, pe grid; de acolo te întorci la 4.9 Închidere" onclick="event.stopPropagation();pepBkl49Go09(${sel.idx})"><i class="ti ti-layout-grid"></i> Reprogramează la 4.6</button>` : ''}<b style="font-size:13px;color:${_bkl ? '#d97706' : '#16a34a'}">${_bkl}</b>${_bkl ? '<i class="ti ti-chevron-right" style="color:var(--text3);font-size:13px"></i>' : ''}</div>
         </div>
         ${_lst07}
         ${(_nev && !_lst07) ? `<div style="font-size:11.5px;color:#B45309;margin-bottom:14px"><i class="ti ti-info-circle"></i> Recomandat: rezolvă neevaluatele la 4.3 Analiza săpt. înainte de închidere.</div>` : ''}
@@ -26714,8 +26751,8 @@ function openVsaBacklogPanel() {
           style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 0;border:none;border-radius:12px;background:linear-gradient(135deg,#1d6cb8,#14497e);color:white;font-weight:800;font-size:13.5px;cursor:pointer;box-shadow:0 6px 18px rgba(20,73,126,.35)"><i class="ti ti-arrow-left"></i> Înapoi în PEP</button>
       </div>` : ''}
       ${(typeof _pepBacklogFromStep5 !== 'undefined' && _pepBacklogFromStep5) ? `<div style="padding:.6rem .9rem .9rem;flex-shrink:0">
-        <button onclick="const _i9=(_pepBacklogFromStep5||{}).idx;closeVsaBacklogPanel();if(_i9!=null)pepGuideGo(_i9,6);" title="Închide backlog-ul și mergi la 4.7 Action Plan"
-          style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 0;border:none;border-radius:12px;background:linear-gradient(135deg,#1d6cb8,#14497e);color:white;font-weight:800;font-size:13.5px;cursor:pointer;box-shadow:0 6px 18px rgba(20,73,126,.35)">Continuă → 4.7 Action Plan <i class="ti ti-arrow-right"></i></button>
+        <button id="vsaBkl49Btn09" onclick="${_pepBacklogFromStep5.din49 ? 'closeVsaBacklogPanel();' : 'const _i9=(_pepBacklogFromStep5||{}).idx;closeVsaBacklogPanel();if(_i9!=null)pepGuideGo(_i9,6);'}" title="${_pepBacklogFromStep5.din49 ? 'Închide backlog-ul și revino la 4.9 Închidere' : 'Închide backlog-ul și mergi la 4.7 Action Plan'}"
+          style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 0;border:none;border-radius:12px;background:linear-gradient(135deg,#1d6cb8,#14497e);color:white;font-weight:800;font-size:13.5px;cursor:pointer;box-shadow:0 6px 18px rgba(20,73,126,.35)">${_pepBacklogFromStep5.din49 ? '<i class="ti ti-arrow-left"></i> Înapoi la 4.9 Închidere' : 'Continuă → 4.7 Action Plan <i class="ti ti-arrow-right"></i>'}</button>
       </div>` : ''}
     </div>`);
   setTimeout(() => { const p87 = document.getElementById('vsaBacklogPanel'); if (p87) p87.style.top = _bklTop87() + 'px'; }, 0);   // v887: dupa ce antetul s-a redesenat
@@ -26738,7 +26775,8 @@ function closeVsaBacklogPanel() {
       goToPlanning('pep');       // goToPlanning forțează modul lucru — steagurile se pun DUPĂ
       _pepGuideOff = false;
       _pepSelIdx = f.idx;
-      renderPEP();
+      if (f.din49) pepGuideGo(f.idx, 8);   // v909: venit de la 4.9 → înapoi la 4.9 (butonul de jos sau X)
+      else renderPEP();
     }
   }
 }
