@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v915</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v916</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -4616,6 +4616,29 @@ function pepCollectMilestones(p, sIso, eIso) {
     return out;
   });
 }
+// v916 (Dan, 16.12): milestone-urile perioadei, cu tot cu cele RATATE în ea și mutate apoi pe altă zi — ședința ține minte,
+// ca la zilele Not done reprogramate ale activităților. Ratarea vine din jurnalul milestone-ului: ultima evaluare de pe fiecare zi.
+// Doar pentru cifre (4.1, 4.5, graficele din Dashboard); ce cere ședința (4.9, restanțe) rămâne pe pepCollectMilestones.
+function _pepMsPer16(p, sIso, eIso) {
+  const out = pepCollectMilestones(p, sIso, eIso);
+  _pepWithMppData(p, () => {
+    Object.entries((p.sqa && p.sqa.milestones) || {}).forEach(([key, list]) => {
+      (Array.isArray(list) ? list : [list]).forEach((ms, idx) => {
+        if (!ms || !ms.date || !Array.isArray(ms.hist)) return;
+        const ult = {};
+        ms.hist.forEach(h => { if (h && !h.cp && h.la && (h.tip === 'notdone' || h.tip === 'done')) ult[h.la] = h; });   // cp = nu se numără: moștenit de la originalul copiat sau retras din fișă
+        // data schimbată cu evaluarea păstrată (din fișă, în aceeași săptămână) = aceeași ratare, deja numărată pe ziua nouă
+        const dus = (ms.status === 'notdone' && !ult[ms.date]) ? Object.values(ult).filter(h => h.tip === 'notdone').pop() : null;
+        Object.values(ult).forEach(h => {
+          if (h === dus || h.tip !== 'notdone' || h.la === ms.date || h.la < sIso || h.la > eIso) return;
+          out.push({ key, idx, iso: h.la, trade: ms.trade || '', desc: ms.desc || '', status: 'notdone', reason: h.motiv || '', responsible: ms.responsible || '', mutat: ms.date });
+        });
+      });
+    });
+  });
+  return out;
+}
+function _pepMsMutat16(m) { return m.mutat ? ' · mutat pe ' + m.mutat.slice(8, 10) + '.' + m.mutat.slice(5, 7) : ''; }
 // v912 (Dan, 15.12 — „aceleași principii de la Activități trebuie să le implementăm și la milestone-uri"):
 // milestone-urile NEconfirmate din perioada ședinței. Ședința le cere ca pe sarcinile neevaluate:
 // rând + listă la 4.9, oprirea de la FINISH, semn pe gridul de la 4.3.
@@ -6725,7 +6748,7 @@ function _pepChartHTML(p, kind, ops, full9) {
   ops.forEach(o => { if (o.status === 'notdone') { const r = o.reason || '(fără motiv)'; rMap[r] = (rMap[r] || 0) + 1; } });
   // Pareto COMUN (decizie v310): motivele milestone-urilor nerealizate intră alături de
   // ale sarcinilor — aceeași cauză e aceeași boală, indiferent ce a picat.
-  const _allMs = pepCollectMilestones(p, '0000-01-01', '9999-12-31');
+  const _allMs = _pepMsPer16(p, '0000-01-01', '9999-12-31');   // v916: și motivele celor mutate
   if (kind === 'pareto' || kind === 'rtab') _allMs.forEach(m => { if (m.status === 'notdone') { const r = m.reason || '(fără motiv)'; rMap[r] = (rMap[r] || 0) + 1; } });   // v763: tabelul = aceleasi cifre ca Pareto
   const rSorted = Object.entries(rMap).sort((a, b) => b[1] - a[1]);
   const rColor = {}; rSorted.forEach(([r], i) => rColor[r] = _dashPal[i % _dashPal.length]);
@@ -6867,7 +6890,7 @@ function _pepChartHTML(p, kind, ops, full9) {
     // verde=realizate / roșu=nerealizate / chihlimbar=neevaluate; tooltip cu lista lor.
     if (!_mtgWin.length) return gol('Nicio ședință PEP încă.');
     const perM = _mtgWin.map(w => {
-      const list = pepCollectMilestones(p, w.s, w.e);
+      const list = _pepMsPer16(p, w.s, w.e);   // v916
       return { idx: w.idx, list, d: list.filter(m => m.status === 'done').length, n: list.filter(m => m.status === 'notdone').length };
     });
     if (!perM.some(x => x.list.length)) return gol('Niciun milestone în ferestrele ședințelor.');
@@ -6876,7 +6899,7 @@ function _pepChartHTML(p, kind, ops, full9) {
       const u = x.list.length - x.d - x.n;
       const H3 = 118;
       const hOf = n => Math.round(H3 * n / maxM);
-      const tipM = _dashEsc(`<b>PEP ${x.idx}</b><br>Milestone-uri: <b>${x.list.length}</b> · <span style="color:#16a34a">done: ${x.d}</span> · <span style="color:#dc2626">not done: ${x.n}</span>${u ? ` · <span style="color:#d97706">neevaluate: ${u}</span>` : ''}${x.list.length ? '<br>' + x.list.slice(0, 6).map(m => `${m.status === 'done' ? '✔' : m.status === 'notdone' ? '✗' : '·'} ${_dupEsc((m.trade ? m.trade + ' — ' : '') + (m.desc || '(fără descriere)')).slice(0, 40)}${m.reason ? ' <i>(' + _dupEsc(m.reason.slice(0, 24)) + ')</i>' : ''}`).join('<br>') + (x.list.length > 6 ? '<br>…' : '') : ''}`);
+      const tipM = _dashEsc(`<b>PEP ${x.idx}</b><br>Milestone-uri: <b>${x.list.length}</b> · <span style="color:#16a34a">done: ${x.d}</span> · <span style="color:#dc2626">not done: ${x.n}</span>${u ? ` · <span style="color:#d97706">neevaluate: ${u}</span>` : ''}${x.list.length ? '<br>' + x.list.slice(0, 6).map(m => `${m.status === 'done' ? '✔' : m.status === 'notdone' ? '✗' : '·'} ${_dupEsc((m.trade ? m.trade + ' — ' : '') + (m.desc || '(fără descriere)')).slice(0, 40)}${m.reason ? ' <i>(' + _dupEsc(m.reason.slice(0, 24)) + ')</i>' : ''}${_pepMsMutat16(m)}`).join('<br>') + (x.list.length > 6 ? '<br>…' : '') : ''}`);
       return `<div data-tip="${tipM}" onmouseenter="_dashTip(this)" onmouseleave="sqaHideTooltip()" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;cursor:help">
         ${x.list.length ? `<div style="font-size:9.5px;font-weight:800">${x.list.length}</div>` : '<div style="height:13px"></div>'}
         <div style="width:56%;max-width:52px;display:flex;flex-direction:column-reverse;border-radius:3px 3px 0 0;overflow:hidden">
@@ -7910,7 +7933,7 @@ function pepTabOverviewHTML(p, m) {
           if (credit) h += `<div style="font-size:11.5px;color:var(--text2);margin-top:8px"><i class="ti ti-player-track-next" style="color:#185FA5"></i> Avans creditat acestei ședințe: <b style="color:#185FA5">${credit}</b>${comp !== null ? ` · PPC compus: <b style="color:#185FA5">${comp}%</b>` : ''}</div>`;
           if (consumed) h += `<div style="font-size:11px;color:var(--text3);margin-top:4px"><i class="ti ti-info-circle"></i> În fereastră, <b>${consumed}</b> sarcini fuseseră realizate în avans — creditate ședinței anterioare, excluse din PPC-ul acestei ferestre</div>`;
           // MILESTONE-URI (v309): contorizate SEPARAT de PPC-ul sarcinilor
-          const _msL = pepCollectMilestones(p, e.startIso, e.endIso);
+          const _msL = _pepMsPer16(p, e.startIso, e.endIso);   // v916: și cele ratate, apoi mutate
           if (_msL.length) {
             const _mD = _msL.filter(m => m.status === 'done').length;
             const _mN = _msL.filter(m => m.status === 'notdone').length;
@@ -10368,7 +10391,7 @@ function pepTabVsaHTML(p, m) {
   // ── v336: MILESTONE-URI — per trade, cu statusul done/not done ──
   // Un romb = un milestone, în culoarea statusului; rândul = trade-ul lui.
   let msCard = '';
-  const msAll = rng ? pepCollectMilestones(p, rng.sIso, rng.eIso) : [];
+  const msAll = rng ? _pepMsPer16(p, rng.sIso, rng.eIso) : [];   // v916: și cele ratate, apoi mutate
   if (msAll.length) {
     const mD = msAll.filter(m => m.status === 'done').length;
     const mN = msAll.filter(m => m.status === 'notdone').length;
@@ -10379,7 +10402,7 @@ function pepTabVsaHTML(p, m) {
     const stRank = m => m.status === 'done' ? 0 : m.status === 'notdone' ? 1 : 2;
     const rowsM = Object.entries(byT).sort((a, b) => b[1].length - a[1].length).map(([t, lst]) => {
       const dia = lst.slice().sort((a, b) => stRank(a) - stRank(b) || (a.iso < b.iso ? -1 : 1)).map(m =>
-        `<span title="${_dupEsc((m.desc || '(fără nume)') + ' · ' + m.iso.split('-').reverse().join('.') + (m.status === 'done' ? ' · Done' : m.status === 'notdone' ? ' · Not done' + (m.reason ? ' — ' + m.reason : '') : ' · neevaluat'))}" style="color:${stColM(m)};font-size:14px;line-height:1;cursor:help">◆</span>`).join('');
+        `<span title="${_dupEsc((m.desc || '(fără nume)') + ' · ' + m.iso.split('-').reverse().join('.') + (m.status === 'done' ? ' · Done' : m.status === 'notdone' ? ' · Not done' + (m.reason ? ' — ' + m.reason : '') + _pepMsMutat16(m) : ' · neevaluat'))}" style="color:${stColM(m)};font-size:14px;line-height:1;cursor:help">◆</span>`).join('');
       const d2 = lst.filter(m => m.status === 'done').length, n2 = lst.filter(m => m.status === 'notdone').length, u2 = lst.length - d2 - n2;
       return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:.5px solid var(--border)">
         ${dot2(t)}
@@ -23267,6 +23290,7 @@ function sqaPasteMilestone(key, iso) {
   const _noi14 = _sqaClipTrades14(p);   // v914
   if (!p.sqa.milestones[key]) p.sqa.milestones[key] = [];
   const _ms80 = JSON.parse(JSON.stringify(_sqaClip.data));
+  _msHistCp16(_ms80);   // v916
   _sqaPasteMsDate80(p, key, _ms80, iso);
   p.sqa.milestones[key].push(_ms80);
   saveProjects(); renderSQA(); toast('Milestone lipit' + _sqaTradesTxt14(p, _noi14), _noi14.length ? 5000 : undefined);
@@ -23447,6 +23471,7 @@ function _sqaSecBuild(p, snap, catSectors, atIdx, idMap, nameOverride, asSub) {
       const oldId = c._id; c._id = sqaUid();
       if (oldId) idMap[oldId] = c._id;
       delete c.status; delete c._lateZl;   // evaluarea nu se copiaza; data si 📌 raman
+      _msHistCp16(c);   // v916
       return c;
     });
     p.sqa.milestones[key] = (p.sqa.milestones[key] || []).concat(list);
@@ -26164,6 +26189,10 @@ function sqaSaveMsModal() {
     if (Array.isArray(_oldMsRef.hist) && _oldMsRef.hist.length) newMs.hist = _oldMsRef.hist;
     if (_oldMsRef.rpD) newMs.rpD = _oldMsRef.rpD;   // v598: promisiunea curenta supravietuieste editarii
   }
+  // v916: Not done retras din fișă (apăsat din greșeală) → rândul lui din jurnal rămâne, dar ședința nu-l mai numără
+  if (_oldMsRef && _oldMsRef.status === 'notdone' && !_evSt && Array.isArray(newMs.hist)) {
+    newMs.hist = newMs.hist.map(h => (h && h.tip === 'notdone' && h.la === _oldMsRef.date) ? Object.assign({}, h, { cp: 1 }) : h);
+  }
   if (!newMs.promisD && newMs.date) newMs.promisD = newMs.date;   // v584: prima data planificata
   // v584: re-promitere manuala din fisa (doar dupa ce a fost depasit) → jurnal
   if (_oldMsRef && (newMs.missed || (newMs.fixed && mppPlanRev(p))) && _oldMsRef.date && newMs.date && newMs.date !== _oldMsRef.date) {
@@ -26174,6 +26203,8 @@ function sqaSaveMsModal() {
   if (newMs.status && (!_oldMsRef || _oldMsRef.status !== newMs.status)) {
     if (newMs.status === 'notdone') newMs.missed = true;
     _msHistLog(newMs, newMs.status === 'notdone' ? 'notdone' : 'done', newMs.date, newMs.date, newMs.reason);
+  } else if (newMs.status === 'notdone' && newMs.reason && Array.isArray(newMs.hist) && newMs.hist.length) {   // v916: motiv corectat → și în jurnal
+    const hU = newMs.hist[newMs.hist.length - 1]; if (hU.tip === 'notdone' && hU.la === newMs.date) hU.motiv = newMs.reason;
   }
   if (!Array.isArray(p.sqa.milestones[key])) p.sqa.milestones[key] = [];
   let finalIdx;
@@ -29659,6 +29690,7 @@ function sqaPasteSelection(anchorKey) {
     const ri = anchorRI + m.relRI;
     let ci = (m.relDI !== undefined) ? Math.floor((anchorDI + m.relDI) / 7) : anchorCI + m.relCI;
     const newMs = JSON.parse(JSON.stringify(m.data));
+    if (!(_sqaCutInfo && _sqaCutInfo.type === 'zone')) _msHistCp16(newMs);   // v916: copiat, nu mutat
     // v398: milestone-ul cu DATA se translateaza pe ZIUA exacta (data = sursa de adevar, v395)
     if (_sqaMode === 'mpp' && newMs.date && /^\d{4}-\d{2}-\d{2}$/.test(newMs.date) && m.relDI !== undefined) {
       const _q8 = newMs.date.split('-').map(Number);
@@ -33470,6 +33502,8 @@ function _msHistLog(ms, tip, deIso, laIso, motiv) {
   if (motiv) e.motiv = motiv;
   ms.hist.push(e);
 }
+// v916: copia unui milestone moștenește jurnalul, dar ratările din el sunt ale originalului (ședința nu le numără de două ori)
+function _msHistCp16(ms) { if (ms && Array.isArray(ms.hist)) ms.hist = ms.hist.map(h => Object.assign({}, h, { cp: 1 })); return ms; }
 // ═══ v598 — PUNCTELE FIXE RULEAZA CA ORICE ACTIVITATE/MILESTONE ═══════════════
 // Motorul le impinge/trage prin legaturi (tampoanele v414/v576 scoase). Rosul clipitor
 // are UN singur sens: pozitia CURENTA e dupa PROMISIUNE — ultima re-promitere manuala
