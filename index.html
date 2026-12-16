@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v916</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v917</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -7531,6 +7531,8 @@ function renderPEP() {
     else if (cur === 2) {
       const _nd2 = _ppcAll.filter(c => c.status === 'notdone').length;
       const _nev2 = _ppcAll.filter(c => !c.status).length;
+      // v917 (Dan, 16.12): ce e de evaluat se vede și la 4.3, sub cifre — aceeași listă ca la 4.9 (_pepCloseUnevalHTML07)
+      const _lst17 = locked ? '' : _pepCloseUnevalHTML07(p, sel.idx, _ppcAll.filter(c => !c.status && c.key), false, _pepMsNec12(p, sel.idx));
       const _doneBanner = _tourDone ? `<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:16px">
           <i class="ti ti-circle-check-filled" style="font-size:30px;color:#16a34a"></i>
           <span style="font-size:17px;font-weight:800;color:#15803d">Analiza săptămânală finalizată</span>
@@ -7555,6 +7557,7 @@ function renderPEP() {
           ${_avCnt ? _card(_ppcAv + '%', 'PPC + avans', '#185FA5') : ''}
         </div>
         <div style="margin-top:16px"><button class="btn btn-sm" onclick="pepAnOpen(${sel.idx})" style="font-weight:600"><i class="ti ti-zoom-in"></i> Extract — proiecție</button></div>
+        ${_lst17 ? `<div id="pep43List17" style="text-align:left;margin-top:20px">${/pepClose07List/.test(_lst17) ? '<div style="font-size:13px;font-weight:800;margin-bottom:8px">De evaluat</div>' : ''}${_lst17}</div>` : ''}
       </div>`;
     }
     else if (cur === 3) {
@@ -9772,7 +9775,7 @@ function pepUnevalGo(encKey, iso) {
   // în Analiza PEP (overlay z-index 520), modalul zilei (z 500) trebuie ridicat deasupra
   setTimeout(() => { const m = document.getElementById('mppDayModal'); if (m) m.style.zIndex = 650; }, 30);
 }
-// ═══ v907 (Dan, 15.12 — „tot ce se întâmplă să se întâmple până la acele butoane") — fila 4.9 Închidere:
+// ═══ v907 (Dan, 15.12 — „tot ce se întâmplă să se întâmple până la acele butoane") — fila 4.9 Închidere (din v917 și 4.3, sub cifre):
 // neevaluatele perioadei se evaluează PE LOC, în listă: „Done" sau „Not done" + motivul ales sub rând.
 // Scrierea o face pepAnApply (aceeași ca în Analiza 4.3: zăvoarele ședinței, jurnalul activității, refacerile).
 // Nimic nu se mută în plan de aici; un Not done ajunge în Backlog și se reprogramează la 4.6, pe grid.
