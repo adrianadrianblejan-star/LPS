@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v914</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v915</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -13458,52 +13458,103 @@ let _sqaSelClip = null;        // { width, height, items: [{relRI, relCI, data}]
 let _sqaCutInfo = null;        // { type:'activity'|'zone', items:[{key,id}], msRefs:[{key,id}], occupied:[keys] }
 let _sqaEditInitStart = '';    // v401: Start-ul precompletat la deschiderea editarii
 let _sqaEditInitFinish = '';   // v401: Finish-ul precompletat (neatins = nu fixeaza capatul)
-// v475: Start↔Finish legate in fereastra — schimbi unul (celalalt neatins in
-// sesiunea de editare), celalalt urmeaza automat cu durata pastrata in ZILE
-// LUCRATOARE pe calendarul barei. Atingi ambele campuri = declari tu durata.
-let _sqaImPrev = { s: '', f: '' };
-let _sqaImTouched = { s: false, f: false };
-let _sqaImLastDate = null;   // v516: 's'/'f' — ultimul câmp de dată atins (comandă direcția duratei)
-// v516: afișajul duratei urmărește datele curente din câmpuri
-function _sqaImDurRefresh() {
-  const sEl = document.getElementById('sqaImStart'), fEl = document.getElementById('sqaImFinish'), dEl = document.getElementById('sqaImDur');
-  if (!dEl) return;
-  if (sEl && fEl && sEl.value && fEl.value) {
-    const zl = _countWorkDays(_sqaImD(sEl.value), _sqaImD(fEl.value), _sqaImWdCur());
-    if (zl >= 1) dEl.value = zl;
-  }
+// v915 (Dan, 15–16.12): o singură regulă în fișă — Startul și Durata comandă, Finishul e rezultatul.
+// Schimbi Startul sau Durata → se mută Finishul; schimbi Finishul → Startul rămâne, Durata se recalculează.
+// Durata stă aici, nu se citește din câmpuri: o dată scrisă cifră cu cifră trece prin ani ca 0002, 0020.
+let _sqaImZl15 = 1;          // durata din fișă, în zile de lucru
+let _sqaImDecl15 = false;    // durata e scrisă de om (Durată sau Finish); altfel urmează productivitatea ori durata de la deschidere
+let _sqaImOrig15 = { nou: true, s: '', zl: 1, def: 1, sig: '' };   // fișa, așa cum s-a deschis
+let _sqaImZlF15 = 1;         // durata dinainte să se scrie în Finish
+function _sqaImOk15(iso) { return /^20\d\d-\d\d-\d\d$/.test(iso || ''); }   // dată întreagă, cu an adevărat
+function _sqaImSig15() { return ['sqaImQty', 'sqaImProdVal', 'sqaImProdPer', 'sqaImWorkDays'].map(i => (document.getElementById(i) || {}).value || '').join('|') + '|' + (_sqaEditManualDur ? 1 : 0); }
+function _sqaImLucr15(d, wd) {   // zi de lucru: calendarul + zilele libere (fără cele activate pe activitate)
+  if (!_dowIsWork((d.getDay() + 6) % 7, wd)) return false;
+  const iso = _sqaImIso(d); if (!_lpsHolNow9(iso)) return true;
+  const p = state.currentProject, it = ((p && p.sqa && p.sqa.items) || {})[(document.getElementById('sqaImKey') || {}).value];
+  const ws = (it && !it._sf) ? _sqaWorkedSet(it) : null;
+  return !!(ws && ws.has(iso));
 }
-// v516: Durata tastată calculează CELĂLALT capăt față de ultimul câmp de dată atins
-// (Start atins → împinge Finish-ul; Finish atins → trage Startul). Durata devine
-// DECLARATĂ: capătul calculat contează ca „atins" → salvarea v475 o respectă întocmai.
-function _sqaImDurChanged() {
+function _sqaImZiLucr15(iso, wd) { let d = _sqaImD(iso), g = 0; while (!_sqaImLucr15(d, wd) && g++ < 400) d = _lpsAddDays(d, 1); return d; }
+function _sqaImZlAuto15() {   // durata nescrisă de om: din productivitate, altfel cea de la deschidere
+  const c = _sqaEditManualDur ? null : _sqaComputeSpanWeeks();
+  if (c && c.days >= 1) return c.days;
+  const o = _sqaImOrig15;
+  if (o.nou && _sqaImOk15(o.s)) { const d = _sqaImD(o.s); return Math.max(1, _countWorkDays(d, _lpsAddDays(d, Math.round(o.def * 7) - 1), _sqaImWdCur())); }
+  return o.zl;
+}
+function _sqaImFin15(iso) {   // Finishul care iese din Start + Durată
+  const wd = _sqaImWdCur(), n = _sqaImDecl15 ? _sqaImZl15 : _sqaImZlAuto15(); let e = _sqaImZiLucr15(iso, wd);
+  for (let z = 1; z < n; z++) e = _advanceWorkDays(e, 1, wd);
+  return _sqaImIso(e);
+}
+function _sqaImArata15() {   // scrie Durata și Finishul în fișă
   const sEl = document.getElementById('sqaImStart'), fEl = document.getElementById('sqaImFinish'), dEl = document.getElementById('sqaImDur');
+  if (!sEl || !fEl || !dEl) return;
+  if (!_sqaImDecl15) _sqaImZl15 = _sqaImZlAuto15();
+  dEl.value = _sqaImZl15;
+  if (!_sqaImOk15(sEl.value)) return;
+  fEl.min = sEl.value;   // calendarul de la Finish pornește de la Start
+  fEl.value = _sqaImFin15(sEl.value);
+  _sqaImMarc15();
+}
+// Finishul calculat singur = „neatins" (mutare simplă); durata scrisă de om = declarată, câștigă în fața productivității
+function _sqaImMarc15() {
+  const s = (document.getElementById('sqaImStart') || {}).value, f = (document.getElementById('sqaImFinish') || {}).value, o = _sqaImOrig15;
+  _sqaEditInitFinish = (!_sqaImDecl15 || (!o.nou && s === o.s && _sqaImZl15 === _sqaImZlAuto15() && f === _sqaImFin15(s))) ? f : '';
+}
+function _sqaImInit15(item) {   // la deschiderea fișei
+  const sEl = document.getElementById('sqaImStart'), fEl = document.getElementById('sqaImFinish'), dEl = document.getElementById('sqaImDur');
+  _sqaImDecl15 = false;
+  if (!sEl || !fEl || !dEl) return;
+  _sqaImOrig15 = { nou: !item, s: sEl.value, zl: Math.max(1, Math.round(parseFloat(dEl.value)) || 1), def: (!item && _sqaAddDefault) ? _sqaAddDefault.span : 1, sig: _sqaImSig15() };
+  _sqaImZl15 = _sqaImZlF15 = _sqaImOrig15.zl;
+  if (item) { fEl.min = sEl.value; return; }
+  if (!_sqaImOk15(sEl.value)) return;
+  _sqaImZl15 = _sqaImZlF15 = _sqaImZlAuto15();
+  _sqaImArata15(); _sqaImStartGata15();
+}
+function _sqaImRecalc15() {   // cantitatea, productivitatea sau calendarul s-au schimbat în fișă
+  if (!document.getElementById('sqaImDur')) return;
+  const sg = _sqaImSig15(); if (sg === _sqaImOrig15.sig) return;
+  _sqaImOrig15.sig = sg; _sqaImArata15();
+}
+function _sqaImAnc15() {   // ancora pusă merge cu Startul scris (ca la tragerea cu mouse-ul); altfel l-ar întoarce la salvare
+  const sEl = document.getElementById('sqaImStart'), c = document.getElementById('sqaImSnet'), d = document.getElementById('sqaImSnetD');
+  if (!sEl || !c || !d || !_sqaImOk15(sEl.value)) return;
+  const it = state.currentProject.sqa.items[(document.getElementById('sqaImKey') || {}).value];
+  if (it && !it._sf && !_sqaItemStarted(it)) d.value = sEl.value;
+}
+function _sqaImStartChanged() {
+  const sEl = document.getElementById('sqaImStart');
+  if (!sEl || !_sqaImOk15(sEl.value)) return;
+  _sqaImArata15(); _sqaImAnc15();
+}
+function _sqaImStartGata15() {   // la ieșirea din câmp (și la salvare): Startul pus pe o zi nelucrătoare trece pe următoarea zi de lucru
+  const sEl = document.getElementById('sqaImStart');
+  if (!sEl || !document.getElementById('sqaImDur') || !_sqaImOk15(sEl.value) || (!_sqaImOrig15.nou && sEl.value === _sqaImOrig15.s)) return;
+  const iso = _sqaImIso(_sqaImZiLucr15(sEl.value, _sqaImWdCur()));
+  if (iso === sEl.value) return;
+  sEl.value = iso; _sqaImStartChanged();
+}
+function _sqaImDurChanged() {
+  const sEl = document.getElementById('sqaImStart'), dEl = document.getElementById('sqaImDur');
   if (!dEl) return;
-  let n = Math.round(parseFloat(dEl.value));
-  if (!(n >= 1)) { if (dEl.value !== '') toast('Durata = cel puțin 1 zi lucrătoare'); return; }
-  dEl.value = n;
-  const wd = _sqaImWdCur();
-  const anchor = (_sqaImLastDate === 'f' && fEl && fEl.value) ? 'f'
-               : ((sEl && sEl.value) ? 's' : ((fEl && fEl.value) ? 'f' : null));
-  if (!anchor) { toast('Completează întâi Start sau Finish — durata calculează celălalt capăt'); return; }
-  if (anchor === 's') {
-    let d0 = _sqaImD(sEl.value), g = 0;
-    while (!_dowIsWork((d0.getDay() + 6) % 7, wd) && g++ < 7) d0 = _lpsAddDays(d0, 1);
-    sEl.value = _sqaImIso(d0);
-    let e = d0;
-    for (let z = 1; z < n; z++) e = _advanceWorkDays(e, 1, wd);
-    fEl.value = _sqaImIso(e);
-    _sqaImTouched.f = true;   // durata declarată → finish-ul contează ca atins (v475)
-  } else {
-    let d1 = _sqaImD(fEl.value), g2 = 0;
-    while (!_dowIsWork((d1.getDay() + 6) % 7, wd) && g2++ < 7) d1 = _lpsAddDays(d1, -1);
-    fEl.value = _sqaImIso(d1);
-    let st = d1;
-    for (let z = 1; z < n; z++) st = _advanceWorkDays(st, -1, wd);
-    sEl.value = _sqaImIso(st);
-    _sqaImTouched.s = true; _sqaImTouched.f = true;   // finish + durată = ambele declarate
-  }
-  _sqaImPrev = { s: sEl.value, f: fEl.value };
+  const n = Math.round(parseFloat(dEl.value));
+  if (!(n >= 1)) { if (dEl.value !== '') toast('Durata = cel puțin 1 zi lucrătoare'); dEl.value = _sqaImZl15; return; }
+  _sqaImZl15 = n; _sqaImDecl15 = true; dEl.value = n;
+  if (!sEl || !_sqaImOk15(sEl.value)) { toast('Completează și Start — Finishul se calculează din Start și Durată'); return; }
+  _sqaImStartGata15(); _sqaImArata15();
+}
+function _sqaImFinishChanged() {
+  const sEl = document.getElementById('sqaImStart'), fEl = document.getElementById('sqaImFinish'), dEl = document.getElementById('sqaImDur');
+  if (!sEl || !fEl || !dEl || !_sqaImOk15(fEl.value)) return;
+  _sqaImDecl15 = true; _sqaImZl15 = _sqaImZlF15;
+  if (_sqaImOk15(sEl.value) && fEl.value >= sEl.value) _sqaImZl15 = Math.max(1, _countWorkDays(_sqaImD(sEl.value), _sqaImD(fEl.value), _sqaImWdCur()));
+  dEl.value = _sqaImZl15; _sqaImMarc15();
+}
+function _sqaImFinishGata15() {   // Finish șters = se calculează din nou singur
+  const fEl = document.getElementById('sqaImFinish');
+  if (fEl && !fEl.value) { _sqaImDecl15 = false; _sqaImArata15(); }
 }
 function _sqaImWdCur() {
   let w = parseFloat((document.getElementById('sqaImWorkDays') || {}).value);
@@ -13515,39 +13566,6 @@ function _sqaImWdCur() {
 }
 function _sqaImD(iso) { const a = iso.split('-').map(Number); const d = new Date(a[0], a[1] - 1, a[2]); d.setHours(0, 0, 0, 0); return d; }
 function _sqaImIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-function _sqaImStartChanged() {
-  const sEl = document.getElementById('sqaImStart'), fEl = document.getElementById('sqaImFinish');
-  _sqaImTouched.s = true;
-  _sqaImLastDate = 's';   // v516
-  setTimeout(_sqaImDurRefresh, 0);   // v516: după ce legătura v475 își face treaba
-  if (!sEl || !sEl.value) return;
-  if (_sqaImTouched.f || !fEl || !_sqaImPrev.s || !_sqaImPrev.f) { _sqaImPrev.s = sEl.value; return; }
-  const wd = _sqaImWdCur();
-  let zl = _countWorkDays(_sqaImD(_sqaImPrev.s), _sqaImD(_sqaImPrev.f), wd);
-  if (!(zl >= 1)) zl = 1;
-  let e = _sqaImD(sEl.value), g = 0;
-  while (!_dowIsWork((e.getDay() + 6) % 7, wd) && g++ < 7) e = _lpsAddDays(e, 1);
-  for (let z = 1; z < zl; z++) e = _advanceWorkDays(e, 1, wd);
-  fEl.value = _sqaImIso(e);
-  _sqaEditInitFinish = fEl.value;   // urmarit AUTOMAT = "neatins" → mutare simpla, nu durata manuala
-  _sqaImPrev = { s: sEl.value, f: fEl.value };
-}
-function _sqaImFinishChanged() {
-  const sEl = document.getElementById('sqaImStart'), fEl = document.getElementById('sqaImFinish');
-  _sqaImTouched.f = true;
-  _sqaImLastDate = 'f';   // v516
-  setTimeout(_sqaImDurRefresh, 0);   // v516
-  if (!fEl || !fEl.value) return;
-  if (_sqaImTouched.s || !sEl || !_sqaImPrev.s || !_sqaImPrev.f) { _sqaImPrev.f = fEl.value; return; }
-  const wd = _sqaImWdCur();
-  let zl = _countWorkDays(_sqaImD(_sqaImPrev.s), _sqaImD(_sqaImPrev.f), wd);
-  if (!(zl >= 1)) zl = 1;
-  let st = _sqaImD(fEl.value), g = 0;
-  while (!_dowIsWork((st.getDay() + 6) % 7, wd) && g++ < 7) st = _lpsAddDays(st, -1);
-  for (let z = 1; z < zl; z++) st = _advanceWorkDays(st, -1, wd);
-  sEl.value = _sqaImIso(st);
-  _sqaImPrev = { s: sEl.value, f: fEl.value };
-}
 let _sqaPasteAnchor = null;    // { key, di } — celula aleasa cu click pentru Ctrl+V / Enter
 function _sqaCutClear() {
   _sqaCutInfo = null;
@@ -24331,8 +24349,6 @@ function sqaShowModal(key,item) {
   // v401: valorile initiale — finish-ul precompletat NEATINS nu declanseaza durata manuala
   _sqaEditInitStart = initStartDate;
   _sqaEditInitFinish = initFinishIso;
-  _sqaImPrev = { s: initStartDate, f: initFinishIso };   // v475: legatura Start↔Finish
-  _sqaImTouched = { s: false, f: false };
   // v419: cate sub-activitati (sarcini zilnice) are bara — pentru eticheta butonului
   const _subN = (_sqaMode === 'mpp' && item && item.daily)
     ? Object.keys(item.daily).reduce((n, iso) => n + _dayOps(item.daily[iso]).filter(o => o && (o.text || o.status || (o.actions || []).length)).length, 0)
@@ -24380,17 +24396,17 @@ function sqaShowModal(key,item) {
           <div class="form-row form-group">
             <div class="field">
               <label>Start <span style="color:var(--text3);font-weight:400;font-size:11px">(zi exactă)</span></label>
-              <input type="date" id="sqaImStart" value="${initStartDate}" onchange="_sqaImStartChanged()">
+              <input type="date" id="sqaImStart" value="${initStartDate}" onchange="_sqaImStartChanged()" onblur="_sqaImStartGata15()">
             </div>
             <div class="field" style="flex:0 0 108px">
               <label>Durată <span style="color:var(--text3);font-weight:400;font-size:11px">(zile lucr.)</span></label>
               <input type="number" id="sqaImDur" min="1" step="1" value="${(initStartDate && initFinishIso) ? (() => { try { const w9 = (item && item.workDays >= 1) ? Math.round(item.workDays) : ((p.workDaysPerWeek >= 1) ? Math.round(p.workDaysPerWeek) : 5); return Math.max(1, _countWorkDays(_sqaImD(initStartDate), _sqaImD(initFinishIso), w9)); } catch (e9) { return ''; } })() : ''}"
-                placeholder="ex: 5" onchange="_sqaImDurChanged()" title="Scrii durata → celălalt capăt se calculează singur: de la Start înainte sau de la Finish înapoi (ultimul atins comandă)">
+                placeholder="ex: 5" onchange="_sqaImDurChanged()" title="Scrii durata → Startul rămâne, Finishul se calculează singur">
             </div>
             <div class="field">
               <label>Finish <span style="color:var(--text3);font-weight:400;font-size:11px">(zi exactă)</span></label>
-              <input type="date" id="sqaImFinish" value="${initFinishIso}" onchange="_sqaImFinishChanged()">
-              ${initFinishIso ? `<div style="font-size:10px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">schimbat = fixează capătul (durată manuală) · neatins = rămâne</div>` : `<div style="font-size:10px;color:var(--text3);margin-top:2px">gol = din productivitate sau 1 săpt.</div>`}
+              <input type="date" id="sqaImFinish" value="${initFinishIso}" onfocus="_sqaImZlF15=_sqaImZl15" onchange="_sqaImFinishChanged()" onblur="_sqaImFinishGata15()">
+              <div style="font-size:10px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="Iese din Start și Durată. Dacă îl schimbi, Startul rămâne și se schimbă Durata.">iese din Start și Durată · schimbat = schimbă Durata</div>
             </div>
           </div>` : ''}
           <div class="form-row form-group">
@@ -24508,6 +24524,7 @@ function sqaShowModal(key,item) {
   _sqaEditManualDur = !!(item && item.manualDuration);
   _sqaEditRealSpan = (item && item.span) || null;
   _sqaEditOrigOffset = (item && item._preManualOffset !== undefined) ? item._preManualOffset : ((item && item.offset) || 0);
+  _sqaImInit15(item);   // v915
   setTimeout(sqaSyncUnit,10);
   setTimeout(sqaCalcDuration,12);
   setTimeout(() => sqaEquipInit(item?.equipment), 10);
@@ -24905,6 +24922,7 @@ function _sqaComputeSpanWeeks() {
 }
 
 function sqaCalcDuration() {
+  _sqaImRecalc15();   // v915: Finishul urmează cantitatea, productivitatea și calendarul
   const box = document.getElementById('sqaImDurCalc');
   if (!box) return;
   // modul invers („zile/buc"): prefixul „buc /" dispare — se citește „3 zile/buc"
@@ -24969,6 +24987,7 @@ function sqaCalcDuration() {
 function sqaRevertDuration() {
   _sqaEditManualDur = false;
   _sqaEditRealSpan = null;
+  _sqaImDecl15 = false;   // v915
   const r = _sqaComputeSpanWeeks();
   if (r) toast('Durata revine la cea calculată: ' + r.days + ' zile lucrătoare — salvează pentru aplicare');
   sqaCalcDuration();
@@ -25392,6 +25411,7 @@ function sqaSaveItem() {
   let key=document.getElementById('sqaImKey').value;
   const existing=p.sqa.items[key];
   const itemType = document.getElementById('sqaImType').value;
+  _sqaImStartGata15();   // v915: se salvează ce arată fișa
   sqaSnapshot(existing ? 'modificare activitate' : 'adăugare activitate');
   const actions = sqaActionsRead();
   if (itemType === 'milestone') {
@@ -25689,7 +25709,7 @@ function sqaSaveItem() {
             const _smA9 = mppStartMonday(p);
             const _isoT9 = _pepFmtIso(_lpsAddDays(_smA9, Math.round(_tgtA9 * 7)));
             const _sIn9 = document.getElementById('sqaImStart');
-            if (_sIn9 && _sIn9.value !== _isoT9) _sIn9.value = _isoT9;
+            if (_sIn9 && _sIn9.value !== _isoT9) { _sIn9.value = _isoT9; if (_finIso9 && _sqaImDecl15) _finIso9 = _sqaImFin15(_isoT9); }   // v915: durata scrisă rămâne și când ancora mută Startul
             if (_subA9) toast('⚓ ' + _dA9.split('-').reverse().join('.') + ' e sub pragul legăturilor — bara se așază pe prag (' + _isoT9.split('-').reverse().join('.') + '), ancora rămâne scrisă');
           }
         } else if (!_itA9.snetD && _sqaMode === 'mpp' && mppStartMonday(p)) {
