@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v917</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v918</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -4653,6 +4653,12 @@ function _pepRamas12(nev, nm) {
   const b = nm ? (nm === 1 ? 'un milestone neconfirmat' : nm + ' milestone-uri neconfirmate') : '';
   return ((nev + nm) === 1 ? 'a rămas ' : 'au rămas ') + [a, b].filter(Boolean).join(' și ');
 }
+// v918 (Dan, 16.12): titlul de la 4.3 după „Am terminat", cât timp mai e ceva de evaluat; '' = nimic
+function _pepRamasEval18(nev, nm) {
+  const b = nm ? (nm === 1 ? 'un milestone' : nm + ' milestone-uri') + ' de confirmat' : '';
+  if (!nev) return b ? (nm === 1 ? 'A rămas ' : 'Au rămas ') + b : '';
+  return (nev === 1 ? 'A rămas o sarcină de evaluat' : 'Au rămas ' + nev + ' de evaluat') + (b ? ' și ' + b : '');
+}
 function pepEffectiveWindow(p, idx) {
   const base = pepBaseWindow(p, idx);
   return base ? { start: base.start, end: base.end, includes: [idx] } : null;
@@ -7531,11 +7537,12 @@ function renderPEP() {
     else if (cur === 2) {
       const _nd2 = _ppcAll.filter(c => c.status === 'notdone').length;
       const _nev2 = _ppcAll.filter(c => !c.status).length;
+      const _msNec18 = _pepMsNec12(p, sel.idx), _ram18 = _pepRamasEval18(_nev2, _msNec18.length);   // v918: „finalizată" doar când nu mai e nimic de evaluat
       // v917 (Dan, 16.12): ce e de evaluat se vede și la 4.3, sub cifre — aceeași listă ca la 4.9 (_pepCloseUnevalHTML07)
-      const _lst17 = locked ? '' : _pepCloseUnevalHTML07(p, sel.idx, _ppcAll.filter(c => !c.status && c.key), false, _pepMsNec12(p, sel.idx));
+      const _lst17 = locked ? '' : _pepCloseUnevalHTML07(p, sel.idx, _ppcAll.filter(c => !c.status && c.key), false, _msNec18);
       const _doneBanner = _tourDone ? `<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:16px">
-          <i class="ti ti-circle-check-filled" style="font-size:30px;color:#16a34a"></i>
-          <span style="font-size:17px;font-weight:800;color:#15803d">Analiza săptămânală finalizată</span>
+          <i class="ti ${_ram18 ? 'ti-alert-circle' : 'ti-circle-check-filled'}" style="font-size:30px;color:${_ram18 ? '#d97706' : '#16a34a'}"></i>
+          <span id="pep43Stare18" style="font-size:17px;font-weight:800;color:${_ram18 ? '#B45309' : '#15803d'}">${_ram18 || 'Analiza săptămânală finalizată'}</span>
         </div>
         <div style="font-size:12px;color:var(--text2);margin-bottom:18px">Verifică cifrele cu echipa, apoi „Continuă" — jos, dreapta ↘</div>` : '';
       const _card = (val, lbl, col) => `<div style="border:.5px solid var(--border);border-radius:9px;padding:9px 18px;text-align:center;min-width:96px">
