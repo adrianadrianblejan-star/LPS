@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v912</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v913</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -2487,7 +2487,7 @@ function _lpsDashStats22(p) {
     if (urm) s.pep = 'PEP ' + urm.nr + ' · ' + zi(urm.dateIso) + (curs ? ' · în desfășurare' : (urm.dateIso === azi ? ', azi' : '') + ' · neîncepută');
     else if (inch) s.pep = 'ultima: PEP ' + inch.nr + ' · ' + zi(inch.dateIso) + ', închisă';
   });
-  cu('Backlog', () => { if (!(p.mppRevs || []).length) return; const en = _vsaCollectBacklog(p); s.nd = { zile: en.length, act: new Set(en.map(e => e.key)).size }; });
+  cu('Backlog', () => { if (!(p.mppRevs || []).length) return; const en = _vsaCollectBacklog(p).filter(e => !e.ms); s.nd = { zile: en.length, act: new Set(en.map(e => e.key)).size }; });
   cu('Action Plan', () => { s.ap = (p.actionPlan || []).filter(a => a && apStatusEffective(a) === 'Delayed').length; });
   cu('Risk Matrix', () => { s.risc = (p.riskMatrix || []).filter(r => r && r.status !== 'closed').length; });
   cu('milestone', () => {
@@ -5206,6 +5206,9 @@ function pepBkl49Go09(idx) {
 }
 // v909: FINISH cu restanțe nereprogramate — spune câte sunt și oferă drumul spre 4.6; nu oprește închiderea.
 function _pepFinBklAsk09(idx, n) {
+  const nMs13 = _vsaCollectBacklog(state.currentProject).filter(e => e.ms).length;   // v913: și milestone-urile Not done
+  const ce13 = !nMs13 ? 'Sunt zile <b>Not done</b>' : (nMs13 < n ? 'Sunt zile și milestone-uri <b>Not done</b>' : (n === 1 ? 'E un milestone <b>Not done</b>' : 'Sunt milestone-uri <b>Not done</b>'));
+  const unu13 = nMs13 && n === 1;
   const o = document.getElementById('pepFinBkl09'); if (o) o.remove();
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-backdrop" id="pepFinBkl09" style="z-index:650">
@@ -5214,7 +5217,7 @@ function _pepFinBklAsk09(idx, n) {
           <div class="modal-title" style="display:flex;align-items:center;gap:10px"><i class="ti ti-alert-circle" style="font-size:20px;color:#d97706"></i> ${n === 1 ? 'A rămas o restanță nereprogramată' : 'Au rămas ' + n + ' restanțe nereprogramate'}</div>
           <button class="btn btn-sm" title="Închide fereastra — ședința rămâne deschisă" aria-label="Închide fereastra" onclick="closeModal('pepFinBkl09')"><i class="ti ti-x"></i></button>
         </div>
-        <div style="font-size:12.5px;color:var(--text2);line-height:1.55">Sunt zile <b>Not done</b> care nu au încă o zi nouă în plan. Le poți reprograma acum, la <b>4.6 Backlog</b>, și te întorci aici. Dacă închizi ședința așa, rămân în lista de Backlog.</div>
+        <div style="font-size:12.5px;color:var(--text2);line-height:1.55">${ce13} care nu ${unu13 ? 'are' : 'au'} încă o zi nouă în plan. ${unu13 ? 'Îl' : 'Le'} poți reprograma acum, la <b>4.6 Backlog</b>, și te întorci aici. Dacă închizi ședința așa, ${unu13 ? 'rămâne' : 'rămân'} în lista de Backlog.</div>
         <div style="font-size:11.5px;color:var(--text3);margin-top:8px">După închidere, ședința se poate doar citi; corecțiile se fac prin „Deblochează".</div>
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px">
           <button class="btn" onclick="closeModal('pepFinBkl09');pepFinishMeeting(${idx},true)">Închide ședința PEP ${idx}</button>
@@ -7987,6 +7990,8 @@ function _pepBacklogCollect(p, e) {
       });
     });
   });
+  // v913: și milestone-urile Not done ale perioadei
+  pepCollectMilestones(p, e.startIso, e.endIso).forEach(m => { if (m.status === 'notdone') rows.push({ iso: m.iso, text: '◆ ' + (m.desc || '(fără nume)'), reason: m.reason || '', desc: 'Milestone', sector: laneSec[String(m.key).split('__')[0]] || '', trade: m.trade || '' }); });
   rows.sort((a, b) => a.iso < b.iso ? -1 : 1);
   return rows;
 }
@@ -25990,6 +25995,7 @@ function sqaSaveMsModal() {
   if (_oldMsRef) {
     if (_oldMsRef.promisD) newMs.promisD = _oldMsRef.promisD;
     if (_oldMsRef.missed) newMs.missed = _oldMsRef.missed;
+    if (_oldMsRef.bklOut) newMs.bklOut = _oldMsRef.bklOut;   // v913: scos din lista de Backlog
     if (Array.isArray(_oldMsRef.hist) && _oldMsRef.hist.length) newMs.hist = _oldMsRef.hist;
     if (_oldMsRef.rpD) newMs.rpD = _oldMsRef.rpD;   // v598: promisiunea curenta supravietuieste editarii
   }
@@ -26850,9 +26856,35 @@ function _vsaCollectBacklogInner(p) {
       });
     });
   });
+  // v913 (Dan, 15.12 — „ține cont și actualizează și partea cu Not done"): milestone-ul Not done e și el restanță până e tras pe o zi nouă
+  // (mutarea îl face din nou neconfirmat, deci iese singur). Cheia lui în listă: 'ms:' + identitatea lui.
+  pepCollectMilestones(p, '0000-01-01', '9999-12-31').forEach(m => {
+    if (m.status !== 'notdone') return;
+    const ms = _pepMsAt12(p, m.key, m.idx);
+    if (!ms || !ms._id || ms.bklOut === m.iso) return;   // bklOut = scos din listă de om, pe data aceea
+    const pr = m.iso.split('-').map(Number), _ln = String(m.key).split('__')[0];
+    out.push({
+      key: 'ms:' + ms._id, ms: true, msKey: m.key, item: null, iso: m.iso, date: new Date(pr[0], pr[1] - 1, pr[2]),
+      reason: ms.reason || '(fără motiv)', nOps: 1, trade: ms.trade || '(fără trade)', desc: ms.desc || '', laneId: _ln,
+      sector: laneSec[_ln] || '', cat: laneCat[_ln] || '', secOrd: (laneOrd[_ln] !== undefined ? laneOrd[_ln] : 999),
+      label: '◆ ' + (ms.desc || ms.trade || '(fără nume)')
+    });
+  });
   // sortare cronologică
   out.sort((a, b) => a.date - b.date);
   return out;
+}
+// v913: rândul de milestone din listă ↔ rombul lui de pe grid
+function _bklEl13(key) {
+  const k = String(key).replace(/"/g, '\\"');
+  return key.indexOf('ms:') === 0 ? document.querySelector('.sqaMsItem[data-anc="' + k.slice(3) + '"]') : document.querySelector('.sqaItem[data-key="' + k + '"]');
+}
+function _bklMs13(p, anc) {   // { ms, key } după identitate
+  for (const [k, l] of Object.entries((p && p.sqa && p.sqa.milestones) || {})) {
+    const ms = (Array.isArray(l) ? l : [l]).find(x => x && x._id === anc);
+    if (ms) return { ms, key: k };
+  }
+  return null;
 }
 // Modul de grupare curent al panelului: 'trade' | 'reason' | 'day'
 let _vsaBacklogGroup = 'trade';
@@ -26893,7 +26925,7 @@ function openVsaBacklogPanel() {
         </div>
         <button class="btn btn-sm" onclick="closeVsaBacklogPanel()"><i class="ti ti-x"></i></button>
       </div>
-      <div style="padding:.55rem 1.1rem;border-bottom:.5px solid var(--border);background:#F0F7FF;font-size:11.5px;color:#14497e;line-height:1.45;flex-shrink:0"><b>Click pe un rând</b> → te duce pe activitate, cu ziua ✗ aprinsă. <b>Reprogramezi acolo, pe grid</b>, trăgând ✗-ul. Când l-ai reprogramat, iese singur din listă.</div>
+      <div style="padding:.55rem 1.1rem;border-bottom:.5px solid var(--border);background:#F0F7FF;font-size:11.5px;color:#14497e;line-height:1.45;flex-shrink:0"><b>Click pe un rând</b> → te duce pe activitate, cu ziua ✗ aprinsă. <b>Reprogramezi acolo, pe grid</b>, trăgând ✗-ul (la milestone, rombul). Când l-ai reprogramat, iese singur din listă.</div>
       <div style="padding:.6rem 1.1rem;border-bottom:.5px solid var(--border);display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0">
         <span style="font-size:11.5px;color:var(--text2);font-weight:600">Grupare:</span>
         <button class="btn btn-sm" id="vsaGrpTrade" onclick="vsaBacklogSetGroup('trade')">Trade</button>
@@ -27025,12 +27057,19 @@ function bklToggleExpand(encKey) {
 function bklDismiss(encIds) {
   const ids = JSON.parse(decodeURIComponent(encIds));   // ["key||iso", ...]
   const n = ids.length;
-  if (!confirm('Scoți din backlog ' + (n === 1 ? 'această zi' : n + ' zile') + '?\n\nSarcinile rămân Not Done în istoric (PPC/variance), dar nu vor mai apărea în această listă.')) return;
+  const nMs13 = ids.filter(x => x.indexOf('ms:') === 0).length;   // v913
+  const ce13 = !nMs13 ? (n === 1 ? 'această zi' : n + ' zile') : (nMs13 === n ? (n === 1 ? 'acest milestone' : n + ' milestone-uri') : n + ' rânduri');
+  if (!confirm('Scoți din backlog ' + ce13 + '?\n\n' + (nMs13 === n ? (n === 1 ? 'Rămâne Not Done pe ziua lui, dar nu va mai apărea în această listă.' : 'Rămân Not Done pe zilele lor, dar nu vor mai apărea în această listă.') : 'Sarcinile rămân Not Done în istoric (PPC/variance), dar nu vor mai apărea în această listă.'))) return;
   const p = state.currentProject;
   sqaSnapshot('scoatere din backlog');
   let cnt = 0;
   ids.forEach(id => {
     const [key, iso] = id.split('||');
+    if (key.indexOf('ms:') === 0) {   // v913
+      _pepWithMppData(p, () => { const h = _bklMs13(p, key.slice(3)); if (h) { h.ms.bklOut = iso; cnt++; } });
+      _vsaBacklogSel.delete(id);
+      return;
+    }
     const item = p.sqa.items[key];
     if (!item || !item.daily || !item.daily[iso]) return;
     _dayOps(item.daily[iso]).forEach(o => {
@@ -27040,7 +27079,7 @@ function bklDismiss(encIds) {
   });
   saveProjects();
   renderVsaBacklogPanel();
-  toast(cnt === 1 ? 'O sarcină scoasă din backlog' : cnt + ' sarcini scoase din backlog');
+  toast(nMs13 ? (cnt === 1 ? 'Milestone scos din backlog' : cnt + ' scoase din backlog') : (cnt === 1 ? 'O sarcină scoasă din backlog' : cnt + ' sarcini scoase din backlog'));
 }
 function bklDismissSelection() {
   if (!_vsaBacklogSel.size) return;
@@ -27077,12 +27116,13 @@ function bklGoTo(encKey, isos, pas74) {   // v773 (b): isos = ziua ✗ a rândul
   // v774: pas74 — (gol) = click pe un rând din Backlog sau „Caută" pe grid (v775): dacă drumul e închis, îl deschide · 2 = a doua trecere, după deschidere
   const key = decodeURIComponent(encKey);
   document.querySelectorAll('.mppDaySeg.bklFlashDay').forEach(n => n.classList.remove('bklFlashDay'));
-  const el = document.querySelector(`.sqaItem[data-key="${key.replace(/"/g, '\\"')}"]`);
+  const ms13 = key.indexOf('ms:') === 0;   // v913: rând de milestone → rombul lui
+  const el = _bklEl13(key);
   if (!el) {
     let stiu74 = pas74 === 2;   // true = drumul până la activitate e sigur deschis → „categorie colapsată?" nu mai e o explicație
     // doar cu gridul pe ecran (lista din modulul PEP nu are grid → acolo rămâne ca înainte)
     if (!pas74 && document.getElementById('sqaOuter')) {
-      const op74 = _bklOpenPath74(state.currentProject, key);
+      const op74 = _bklOpenPath74(state.currentProject, ms13 ? (_bklMs13(state.currentProject, key.slice(3)) || { key: '' }).key : key);
       if (op74 && op74.length) {   // am deschis ceva: redesenez, apoi vin iar aici (o singură dată)
         _sqaStructApply();
         toast('Am deschis pe grid: ' + op74.map(x => '„' + x + '"').join(' → '), 3500);
@@ -27091,11 +27131,11 @@ function bklGoTo(encKey, isos, pas74) {   // v773 (b): isos = ziua ✗ a rândul
       }
       stiu74 = true;
     }
-    toast('Activitatea nu e vizibilă pe grid' + (stiu74 ? '' : ' (categorie colapsată?)'));
+    toast((ms13 ? 'Milestone-ul nu e vizibil pe grid' : 'Activitatea nu e vizibilă pe grid') + (stiu74 ? '' : ' (categorie colapsată?)'));
     return;
   }
   if (_bklGoTimer) { clearTimeout(_bklGoTimer); _bklGoTimer = null; }
-  document.querySelectorAll('.sqaItem.bklFlash').forEach(n => n.classList.remove('bklFlash'));
+  document.querySelectorAll('.sqaItem.bklFlash, .sqaMsItem.bklFlash').forEach(n => n.classList.remove('bklFlash'));
   // v500: același mecanism verificat ca la linkurile din raport (v485) — derulare
   // INSTANT pe ambele axe prin scrollIntoView (verticala e pe FEREASTRĂ, nu pe
   // container; derularea „smooth" de dinainte era întreruptă la jumătate de
@@ -27124,10 +27164,10 @@ function bklGoTo(encKey, isos, pas74) {   // v773 (b): isos = ziua ✗ a rândul
 }
 function bklRowHover(encKey, on) {
   if (_bklHoverTimer) { clearTimeout(_bklHoverTimer); _bklHoverTimer = null; }
-  document.querySelectorAll('.sqaItem.bklFlash').forEach(n => { if (!_bklGoTimer || n !== _bklGoEl) n.classList.remove('bklFlash'); });
+  document.querySelectorAll('.sqaItem.bklFlash, .sqaMsItem.bklFlash').forEach(n => { if (!_bklGoTimer || n !== _bklGoEl) n.classList.remove('bklFlash'); });
   if (!on) return;
   const key = decodeURIComponent(encKey);
-  const el = document.querySelector(`.sqaItem[data-key="${key.replace(/"/g, '\\"')}"]`);
+  const el = _bklEl13(key);
   if (!el) return;
   el.classList.add('bklFlash');
   _bklHoverTimer = setTimeout(() => {
@@ -27204,10 +27244,11 @@ function renderVsaBacklogPanel() {
   // header count
   const cntEl = document.getElementById('vsaBacklogCount');
   if (cntEl) {
-    const nAct = new Set(entries.map(e => e.key)).size;
+    const zAct13 = entries.filter(e => !e.ms).length, nMs13 = entries.length - zAct13;   // v913: milestone-urile se numără separat
+    const nAct = new Set(entries.filter(e => !e.ms).map(e => e.key)).size;
     cntEl.textContent = entries.length === 0 ? '' :
-      (nAct === 1 ? '1 activitate' : nAct + ' activități') + ' · ' +
-      (entries.length === 1 ? '1 zi' : entries.length + ' zile') +
+      [zAct13 ? (nAct === 1 ? '1 activitate' : nAct + ' activități') + ' · ' + (zAct13 === 1 ? '1 zi' : zAct13 + ' zile') : '',
+       nMs13 ? (nMs13 === 1 ? '1 milestone' : nMs13 + ' milestone-uri') : ''].filter(Boolean).join(' · ') +
       (nOld73 ? ' · ' + nOld73 + (nOld73 === 1 ? ' mai veche' : ' mai vechi') + ' de ședința curentă' : '');
   }
   // butoane grupare active
@@ -27277,11 +27318,11 @@ function renderVsaBacklogPanel() {
       const dayLbl = zile[d.getDay()].slice(0, 2) + ' ' + d.getDate() + '.' + String(d.getMonth() + 1).padStart(2, '0');
       const tr2 = (p.trades || []).find(t => t.name === e.trade);
       const tradeDot = (tr2 && tr2.color) ? `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${tr2.color};flex-shrink:0"></span>` : '';
-      return `<div style="padding:7px 8px 7px ${indent ? 30 : 8}px;border-bottom:.5px solid var(--border);cursor:pointer;${sel ? 'background:rgba(37,99,235,.06)' : ''}" onclick="bklGoTo('${encodeURIComponent(e.key)}','${e.iso}')" title="Click: arată-mi ziua pe grid (reprogramarea se face acolo, trăgând ✗-ul)" onmouseenter="bklRowHover('${encodeURIComponent(e.key)}',1)" onmouseleave="bklRowHover('${encodeURIComponent(e.key)}',0)">
+      return `<div style="padding:7px 8px 7px ${indent ? 30 : 8}px;border-bottom:.5px solid var(--border);cursor:pointer;${sel ? 'background:rgba(37,99,235,.06)' : ''}" onclick="bklGoTo('${encodeURIComponent(e.key)}','${e.iso}')" title="${e.ms ? 'Click: arată-mi milestone-ul pe grid (reprogramarea se face acolo, trăgând rombul)' : 'Click: arată-mi ziua pe grid (reprogramarea se face acolo, trăgând ✗-ul)'}" onmouseenter="bklRowHover('${encodeURIComponent(e.key)}',1)" onmouseleave="bklRowHover('${encodeURIComponent(e.key)}',0)">
         <div style="display:flex;align-items:center;gap:8px">
         <input type="checkbox" ${sel ? 'checked' : ''} onclick="event.stopPropagation();vsaBacklogToggleSel('${id.replace(/'/g, "\\'")}')" title="Selectează pentru scoaterea din listă" style="cursor:pointer">
         ${indent ? '' : tradeDot}
-        ${indent ? '' : `<span style="font-size:12px;font-weight:600;flex-shrink:0">${_dupEsc(e.label)}</span>`}
+        ${indent ? '' : (e.ms ? `<span style="font-size:12px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${_dupEsc('Milestone · ' + e.trade + (e.desc ? ' · ' + e.desc : ''))}">${_dupEsc(e.label)}</span>` : `<span style="font-size:12px;font-weight:600;flex-shrink:0">${_dupEsc(e.label)}</span>`)}
         ${(!indent && _vsaBacklogGroup !== 'sector' && e.sector) ? `<span style="font-size:10px;font-weight:700;color:var(--accent-text);background:var(--accent-bg);border-radius:6px;padding:1px 6px;flex-shrink:0;white-space:nowrap" title="${_dupEsc((e.cat ? e.cat + ' · ' : '') + e.sector)}">${_dupEsc(e.sector)}</span>` : ''}
         <span style="font-size:11px;color:var(--text3);flex-shrink:0"><i class="ti ti-calendar"></i> ${dayLbl}</span>
         ${e.nOps > 1 ? `<span style="font-size:10px;color:var(--text3);flex-shrink:0;background:var(--surface2);padding:1px 5px;border-radius:7px">${e.nOps} op.</span>` : ''}
@@ -27335,7 +27376,7 @@ function _vsaUpdateSelInfo(entries) {
   const info = document.getElementById('vsaBacklogSelInfo');
   const dBtn = document.getElementById('vsaBacklogDismissBtn');
   const n = _vsaBacklogSel.size;
-  if (info) info.textContent = n === 0 ? 'Nimic selectat' : (n === 1 ? '1 zi selectată' : n + ' zile selectate');
+  if (info) info.textContent = n === 0 ? 'Nimic selectat' : ([..._vsaBacklogSel].some(x => x.indexOf('ms:') === 0) ? (n === 1 ? '1 milestone selectat' : n + ' rânduri selectate') : (n === 1 ? '1 zi selectată' : n + ' zile selectate'));
   if (dBtn) dBtn.disabled = (n === 0);
   { // v773 (a): „mai vechi de ședința curentă (K)" — apare doar dacă există așa ceva
     const oBtn = document.getElementById('vsaBacklogOldBtn'), oLbl = document.getElementById('vsaBacklogOldLbl');
