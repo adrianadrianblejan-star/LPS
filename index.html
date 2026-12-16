@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v913</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v914</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -22540,7 +22540,7 @@ function sqaClipChip() {
     const isAct = _sqaClip.type === 'activity';
     icon = isAct ? 'square-rounded' : 'diamond';
     kind = isAct ? 'Activitate' : 'Milestone';
-    label = _sqaClip.label || '';
+    label = _dupEsc(_sqaClip.label || '');   // v914: poate veni din altă fereastră
   }
   const chip = document.createElement('div');
   chip.id = 'sqaClipChip';
@@ -22553,6 +22553,144 @@ function sqaClipChip() {
   `;
   document.body.appendChild(chip);
 }
+// ═══ v914 (Dan, 16.12 — „dacă lucrez în două fișiere separate pe 2 proiecte separate, să pot să copiez activitățile dintr-un proiect
+// să le dau paste în alt proiect"; „fără legături … legăturile doar dacă copiez un set de activități care au legături") ═══
+// Copia pleacă și în clipboardul calculatorului, așa că Ctrl+V o găsește în orice altă fereastră a aplicației (și în alt browser).
+// clip.src = de unde vine: proiectul, lunea planului, zilele lui libere, săptămâna de lucru, culorile trade-urilor folosite.
+let _sqaClipLast14 = null;    // ultima copie văzută de fereastra aceasta: nu se mai ia încă o dată din clipboard (tăiere consumată, Esc)
+let _sqaClipMut14 = false;    // zona trasă cu mouse-ul trece prin tăiere + lipire: nu scrie în clipboardul calculatorului
+let _sqaPasteWait14 = null;   // Ctrl+V apăsat pe grid, aștept ce e în clipboard
+function _sqaClipSrc14(p, dates) {
+  const sm = (_sqaMode === 'mpp') ? mppStartMonday(p) : null;
+  const nume = new Set();
+  dates.forEach(d => { if (!d) return; if (d.trade) nume.add(d.trade); Object.values(d.daily || {}).forEach(c => _dayOps(c).forEach(o => { if (o && o.trade) nume.add(o.trade); })); });
+  return { id: 'clp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8), ts: Date.now(), pid: p.id, proj: p.name || '',
+    mon: sm ? _pepFmtIso(sm) : null, hol: JSON.parse(JSON.stringify(p.holidays || [])), wdw: p.workDaysPerWeek || null,
+    trades: (p.trades || []).filter(t => t && nume.has(t.name)).map(t => ({ name: t.name, color: t.color, colorNum: t.colorNum })) };
+}
+// ce ține de proiectul din care vine nu trece în celălalt: Done / Not done, istoricul, promisiunile vechi, acțiunile din Action Plan
+function _sqaCleanAct14(d) {
+  const c = _sqaPlanClone(d);
+  ['history', 'hist', 'missed', 'promisD', 'rpD', '_lateZl', '_homeLane', '_gapA67', '_restZero9', '_preManualOffset'].forEach(k => delete c[k]);
+  c.actions = [];
+  Object.values(c.daily || {}).forEach(cell => _dayOps(cell).forEach(o => ['movedFrom', 'origIso', 'dismissed', '_oid', 'actions'].forEach(k => delete o[k])));
+  return c;
+}
+function _sqaCleanMs14(d) {
+  const c = JSON.parse(JSON.stringify(d));
+  ['status', 'reason', 'missed', 'hist', 'promisD', 'rpD', '_lateZl', '_repozW', 'bklOut'].forEach(k => delete c[k]);
+  c.actions = [];
+  return c;
+}
+function _sqaCleanClip14(clip) {
+  if (Array.isArray(clip.items)) return Object.assign({}, clip, { curat: true, items: clip.items.map(x => Object.assign({}, x, { data: _sqaCleanAct14(x.data) })), milestones: clip.milestones.map(x => Object.assign({}, x, { data: _sqaCleanMs14(x.data) })) });
+  return Object.assign({}, clip, { curat: true, data: clip.type === 'milestone' ? _sqaCleanMs14(clip.data) : _sqaCleanAct14(clip.data) });
+}
+// copia → clipboardul calculatorului (în alt program se lipește doar numele)
+function _sqaClipOut14() {
+  const clip = _sqaSelClip || _sqaClip;
+  if (!clip || !clip.src || _sqaClipMut14) return;
+  _sqaClipLast14 = clip.src.id;
+  try {
+    const txt = encodeURIComponent(JSON.stringify({ lps: 1, clip: _sqaCleanClip14(clip) }));
+    const eticheta = clip.label || (clip.items.map(x => (x.data.trade || '') + (x.data.desc ? ' · ' + x.data.desc : '')).concat(clip.milestones.map(x => '◆ ' + (x.data.desc || x.data.trade || ''))).join('\n'));
+    const pune = e => { e.clipboardData.setData('application/x-lps-copie', txt); e.clipboardData.setData('text/html', '<span data-lps14="' + txt + '">' + _dupEsc(eticheta) + '</span>'); e.clipboardData.setData('text/plain', eticheta); e.preventDefault(); e.stopImmediatePropagation(); };
+    const act = document.activeElement;
+    const ta = document.createElement('textarea'); ta.value = 'LPS'; ta.setAttribute('aria-hidden', 'true'); ta.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(ta); ta.focus({ preventScroll: true }); ta.select();
+    document.addEventListener('copy', pune, true);
+    try { document.execCommand('copy'); } finally { document.removeEventListener('copy', pune, true); ta.remove(); }
+    if (act && act !== document.body && typeof act.focus === 'function') act.focus({ preventScroll: true });
+  } catch (e) { _lpsErrPush({ ts: new Date().toISOString(), msg: 'clipOut14: ' + String((e && e.message) || e), src: 'v914', stack: '' }); }
+}
+function _sqaClipRead14(dt) {
+  if (!dt) return null;
+  let t = dt.getData('application/x-lps-copie');
+  if (!t) { const m = /data-lps14="([^"]+)"/.exec(dt.getData('text/html') || ''); t = m ? m[1] : ''; }
+  if (!t) return null;
+  try {
+    const c = JSON.parse(decodeURIComponent(t)).clip, ob = x => !!x && typeof x === 'object';
+    if (!ob(c) || !ob(c.src) || !c.src.id) return null;
+    if (Array.isArray(c.items)) return (Array.isArray(c.milestones) && c.items.concat(c.milestones).every(x => ob(x) && ob(x.data))) ? c : null;
+    return ((c.type === 'activity' || c.type === 'milestone') && ob(c.data)) ? c : null;
+  } catch (e) { return null; }
+}
+// Ctrl+V: dacă în clipboard e o copie făcută în altă fereastră (mai nouă decât a mea), o iau pe aceea; altfel lipesc ce am copiat aici
+function _sqaPasteKey14() {
+  const w = _sqaPasteWait14 = {};
+  setTimeout(() => { if (_sqaPasteWait14 !== w) return; _sqaPasteWait14 = null; _sqaDoPaste(); }, 250);   // browserul n-a trimis conținutul
+}
+document.addEventListener('paste', e => {
+  if (!_sqaPasteWait14) return;
+  _sqaPasteWait14 = null; e.preventDefault();
+  const c = _sqaClipRead14(e.clipboardData), al = _sqaSelClip || _sqaClip;
+  if (c && c.src.id !== _sqaClipLast14 && !(al && al.src && al.src.ts > c.src.ts)) {
+    _sqaCutClear(); _sqaClipLast14 = c.src.id;
+    if (Array.isArray(c.items)) { _sqaSelClip = c; _sqaClip = null; _sqaCopied = null; }
+    else { _sqaClip = c; _sqaSelClip = null; _sqaCopied = c.type === 'activity' ? c.data : null; }
+    sqaClipChip();
+  }
+  _sqaDoPaste();
+});
+// înainte de lipire: copia din alt proiect se curăță, iar săptămânile ei se numără de la lunea proiectului de aici (altfel pauzele
+// și sarcinile scrise pe zile cad alături cu diferența dintre începuturile celor două proiecte). Întoarce true dacă vine din alt proiect.
+function _sqaClipHere14() {
+  const clip = _sqaSelClip || _sqaClip, p = state.currentProject;
+  if (!clip || !clip.src || !p) return false;
+  const alt = clip.src.pid !== p.id;
+  if (alt && _sqaCutInfo) _sqaCutClear();   // în alt proiect tăierea e copiere: originalul rămâne la locul lui
+  if (alt && !clip.curat) {
+    const c = _sqaCleanClip14(clip);
+    if (_sqaSelClip) _sqaSelClip = c; else { _sqaClip = c; if (c.type === 'activity') _sqaCopied = c.data; }
+  }
+  const cl = _sqaSelClip || _sqaClip, sm = (_sqaMode === 'mpp') ? mppStartMonday(p) : null;
+  if (sm && cl.src.mon) {
+    const zi = iso => { const q = iso.split('-').map(Number); return Date.UTC(q[0], q[1] - 1, q[2]) / 86400000; };
+    const aici = _pepFmtIso(sm), w = Math.round((zi(cl.src.mon) - zi(aici)) / 7);
+    if (w) {
+      if (cl.srcCi !== undefined && cl.srcCi !== null) cl.srcCi += w;
+      if (cl.minCI !== undefined) cl.minCI += w;
+      if (cl.minDI !== undefined) cl.minDI += w * 7;
+      cl.src.mon = aici;
+    }
+  }
+  return alt;
+}
+// zilele de lucru ale originalului se numără pe calendarul proiectului din care vine
+function _sqaClipCal14(p) {
+  const c = _sqaSelClip || _sqaClip;
+  if (!c || !c.src || c.src.pid === p.id) return p;
+  return Object.assign(Object.create(p), { holidays: c.src.hol || [], workDaysPerWeek: c.src.wdw, _holKey9: null, _holSet9: null });
+}
+// trade-ul care lipsește aici se adaugă, cu culoarea lui; același nume scris cu alte litere mari/mici ia numele de aici. După sqaSnapshot.
+function _sqaClipTrades14(p) {
+  const clip = _sqaSelClip || _sqaClip, noi = [];
+  if (!clip || !clip.src || clip.src.pid === p.id) return noi;
+  const nrm = x => String(x || '').trim().toLowerCase();
+  if (!Array.isArray(p.trades)) p.trades = [];
+  const pune = o => {
+    if (!o || !o.trade || p.trades.some(t => t && t.name === o.trade)) return;
+    const ex = p.trades.find(t => t && nrm(t.name) === nrm(o.trade));
+    if (ex) { o.trade = ex.name; return; }
+    const src = (clip.src.trades || []).find(t => t && t.name === o.trade);
+    if (!src) return;
+    const t = { name: src.name, color: /^#[0-9a-f]{3,8}$/i.test(src.color || '') ? src.color : '#888780', colorNum: src.colorNum || '?', contractor: '', contact: '', resp: '' };
+    p.trades.push(t); noi.push(t);
+  };
+  (clip.items ? clip.items.concat(clip.milestones).map(x => x.data) : [clip.data]).forEach(d => { pune(d); Object.values(d.daily || {}).forEach(c => _dayOps(c).forEach(pune)); });
+  if (noi.length && _sqaUndoStack.length) _sqaUndoStack[_sqaUndoStack.length - 1].trd14 = JSON.parse(JSON.stringify(noi));
+  return noi;
+}
+function _sqaTradesTxt14(p, noi) { return noi.length ? ' · ' + (noi.length === 1 ? 'Meserie nouă în ' : 'Meserii noi în ') + (p.name || 'proiect') + ': ' + noi.map(t => t.name).join(', ') : ''; }
+// Ctrl+Z / Ctrl+Y după o lipire care a adus un trade nou: pleacă (dacă nu-l mai folosește nimeni) / revine odată cu ea
+function _sqaTradesUndo14(p, lista, scoate) {
+  (lista || []).forEach(t => {
+    const i = (p.trades || []).findIndex(x => x && x.name === t.name);
+    if (!scoate) { if (i < 0) p.trades.push(JSON.parse(JSON.stringify(t))); return; }
+    const u = _lpsTradeUse18(p, t.name);
+    if (i >= 0 && !u.live && !u.liveMs && !u.other) p.trades.splice(i, 1);
+  });
+}
 function sqaClipClear() { _sqaClip = null; _sqaCopied = null; _sqaSelClip = null; sqaClipChip(); }
 
 function sqaCopyActivity(key) {
@@ -22562,8 +22700,10 @@ function sqaCopyActivity(key) {
   delete data._id; // fresh id assigned on paste so dependencies don't follow the copy
   // keep span as is — paste will recreate the _sf markers
   const _srcCi = (state.currentProject.sqa.columns || []).findIndex(c => c.id === key.split('__')[1]);
-  _sqaClip = { type:'activity', data, srcCi: _srcCi >= 0 ? _srcCi : null, label: (item.trade||'') + (item.desc?' · '+item.desc:'') };
+  _sqaClip = { type:'activity', data, srcCi: _srcCi >= 0 ? _srcCi : null, label: (item.trade||'') + (item.desc?' · '+item.desc:''), src: _sqaClipSrc14(state.currentProject, [data]) };
+  _sqaSelClip = null;   // v914: ce s-a copiat ultima dată se lipește (până acum o zonă copiată înainte rămânea prima)
   _sqaCopied = data; // backward compat with empty cell paste fallback
+  _sqaClipOut14();
   sqaClipChip();
   toast('Activitate copiată');
 }
@@ -22573,7 +22713,8 @@ function sqaCopyMilestone(key, idx) {
   const ms = list[idx];
   const msData = JSON.parse(JSON.stringify(ms));
   delete msData._id;
-  _sqaClip = { type:'milestone', data: msData, label: (ms.trade||'') + (ms.desc?' · '+ms.desc:'') };
+  _sqaClip = { type:'milestone', data: msData, label: (ms.trade||'') + (ms.desc?' · '+ms.desc:''), src: _sqaClipSrc14(state.currentProject, [msData]) };
+  _sqaSelClip = null; _sqaClipOut14();   // v914
   sqaClipChip();
   toast('Milestone copiat');
 }
@@ -22969,11 +23110,11 @@ function _sqaPasteZl92(p, data, srcDI, newDI) {
   const sm = (_sqaMode === 'mpp') ? mppStartMonday(p) : null;
   if (!sm || !data || srcDI === null || srcDI === undefined) return null;
   const sp0 = data.span || 1, dlt = newDI - srcDI;
-  const zl = _sqaItemZl(p, data, srcDI / 7, sp0);
+  const pS = _sqaClipCal14(p);   // v914: copia din alt proiect → calendarul lui
+  const zl = _sqaItemZl(pS, data, srcDI / 7, sp0);
   if (zl === null || zl === undefined) return null;
   const iso = di => _pepFmtIso(_lpsAddDays(sm, di));
-  const wd = _sqaItemWorkDays(p, data);
-  const isW = (di, ws) => { const i = iso(di); return (_dowIsWork(((di % 7) + 7) % 7, wd) && !_lpsIsHol9(p, i)) || !!(ws && ws.has(i)); };
+  const isW = (di, ws, pC) => { const i = iso(di); return (_dowIsWork(((di % 7) + 7) % 7, _sqaItemWorkDays(pC, data)) && !_lpsIsHol9(pC, i)) || !!(ws && ws.has(i)); };
   // zilele activate vin cu copia, decalate calendaristic (ca până acum): copia își numără zilele pe calendarul EI
   const wk0 = Array.isArray(data.workedDays) ? data.workedDays : [];
   const moved = Object.assign({}, data, { workedDays: wk0.map(d => { const q = String(d).split('-').map(Number); return _pepFmtIso(_lpsAddDays(new Date(q[0], q[1] - 1, q[2]), dlt)); }) });
@@ -22981,8 +23122,8 @@ function _sqaPasteZl92(p, data, srcDI, newDI) {
   if (Math.round(span * 7) === Math.round(sp0 * 7)) span = sp0;   // aceeași lungime în zile → exact fâșia originalului
   const wsS = _sqaWorkedSet(data), wsN = _sqaWorkedSet(moved);
   const srcD = [], dstD = [];
-  for (let d = srcDI, e = srcDI + Math.round(sp0 * 7) - 1; d <= e; d++) if (isW(d, wsS)) srcD.push(d);
-  for (let d = newDI, e = newDI + Math.round(span * 7) - 1; d <= e; d++) if (isW(d, wsN)) dstD.push(d);
+  for (let d = srcDI, e = srcDI + Math.round(sp0 * 7) - 1; d <= e; d++) if (isW(d, wsS, pS)) srcD.push(d);
+  for (let d = newDI, e = newDI + Math.round(span * 7) - 1; d <= e; d++) if (isW(d, wsN, p)) dstD.push(d);
   const map = {};
   srcD.forEach((d, k) => { if (dstD[k] !== undefined && dstD[k] !== d + dlt) map[iso(d + dlt)] = iso(dstD[k]); });
   return { span, map };
@@ -23001,6 +23142,7 @@ function _sqaPasteSeat92(item, map) {
 }
 function sqaPasteItem(key, di) {
   if (_pepTourNoAdd()) return;
+  _sqaClipHere14();   // v914
   const data = (_sqaClip && _sqaClip.type === 'activity') ? _sqaClip.data : _sqaCopied;
   if (!data) return;
   const p = state.currentProject;
@@ -23037,6 +23179,7 @@ function sqaPasteItem(key, di) {
   }
   sqaSnapshot('lipire activitate');
   const _tmPre = new Set(Object.keys(p.sqa.items));   // v452
+  const _noi14 = _sqaClipTrades14(p);   // v914
   const pasted = _sqaPlanClone(data);
   // TRANSLATAREA zilelor (fix v299): sarcinile zilnice poartă date calendaristice ABSOLUTE —
   // fără mutarea lor cu delta de săptămâni, la destinație cădeau în afara corpului barei
@@ -23078,8 +23221,8 @@ function sqaPasteItem(key, di) {
   if (_cut51) _lpsApRekey60(p);   // v860: copia e scrisa — actiunile ei primesc cheia noua
   saveProjects(); renderSQA();
   if (_cut51) { _sqaCheckOverlapAfterMove(pasted._id); sqaAirCheckAfterMove(pasted._id); }   // v851: lipita prea devreme → fereastra de incalcare, ca la tragere
-  if (maxSpan < wantedSpan - 1e-9) toast('Lipit mai scurt — planul se termină aici');
-  else toast('Activitate lipită');
+  if (maxSpan < wantedSpan - 1e-9) toast('Lipit mai scurt — planul se termină aici' + _sqaTradesTxt14(p, _noi14));
+  else toast('Activitate lipită' + _sqaTradesTxt14(p, _noi14), _noi14.length ? 5000 : undefined);
   lpsTeamCheckPaste(_tmPre);   // v452
 }
 // v780: în MPP, milestone-ul lipit ia data din celula-țintă — ziua cerută (`iso`: ziua click-uită / de sub cursor), dacă e în
@@ -23101,12 +23244,14 @@ function sqaPasteMilestone(key, iso) {
   if (_pepTourNoAdd()) return;
   if (!_sqaClip || _sqaClip.type !== 'milestone') return;
   const p = state.currentProject;
+  _sqaClipHere14();   // v914
   sqaSnapshot('lipire milestone');
+  const _noi14 = _sqaClipTrades14(p);   // v914
   if (!p.sqa.milestones[key]) p.sqa.milestones[key] = [];
   const _ms80 = JSON.parse(JSON.stringify(_sqaClip.data));
   _sqaPasteMsDate80(p, key, _ms80, iso);
   p.sqa.milestones[key].push(_ms80);
-  saveProjects(); renderSQA(); toast('Milestone lipit');
+  saveProjects(); renderSQA(); toast('Milestone lipit' + _sqaTradesTxt14(p, _noi14), _noi14.length ? 5000 : undefined);
 }
 function sqaCopyLane(laneId) { sqaCopyLanes([laneId]); }
 // v393: copiaza UNUL sau MAI MULTE randuri — clipboardul e o lista, in ordinea de pe grid;
@@ -29035,7 +29180,7 @@ function sqaStartSelMove(e, grabKey) {
     if (dropLaneRI === bounds.minRI && dropDI === minDI) { return; }
     // taie (valideaza lacatul PEP, construieste clip + surse) si lipeste la noua origine
     _sqaCutClear();
-    sqaCutSelection();
+    _sqaClipMut14 = true; try { sqaCutSelection(); } finally { _sqaClipMut14 = false; }   // v914
     if (!_sqaSelClip || !_sqaCutInfo) return;   // refuzat (ex. lacat PEP)
     _sqaHoverDI = dayMode ? dropDI : null;
     sqaPasteSelection(anchorKey);
@@ -29293,8 +29438,10 @@ function sqaCopySelection() {
     minCI,
     minDI: _sqaSelDays ? _sqaSelDays.minDI : minCI * 7,   // ziua-origine — la lipire totul se translatează cu delta de zile
     dayMode: !!_sqaSelDays,
-    items, milestones, deps
+    items, milestones, deps,
+    src: _sqaClipSrc14(p, items.concat(milestones).map(x => x.data))   // v914
   };
+  _sqaClip = null; _sqaCopied = null; _sqaClipOut14();   // v914
   toast(`Zonă copiată: ${items.length} activit. · ${milestones.length} milest.` + (deps.length ? ` · ${deps.length} linii` : ''));
   sqaExitSelMode();
   sqaClipChip();
@@ -29365,6 +29512,7 @@ function sqaDeleteSelection() {
 function sqaPasteSelection(anchorKey) {
   if (_pepTourNoAdd()) return;
   if (!_sqaSelClip) return;
+  const _alt14 = _sqaClipHere14();   // v914: copia vine din alt proiect
   const p = state.currentProject;
   const cols = p.sqa.columns;
   const [anchorLane, anchorColId] = anchorKey.split('__');
@@ -29412,7 +29560,7 @@ function sqaPasteSelection(anchorKey) {
     const sp0 = it.data.span || 1;
     if (_sqaMode !== 'mpp' || !mppStartMonday(p) || _sqaItemStarted(it.data)) return sp0;
     const srcStartW = (_clipMinDI0 + ((it.relDI !== undefined) ? it.relDI : it.relCI * 7)) / 7;
-    const zl = _sqaItemZl(p, it.data, srcStartW, sp0);
+    const zl = _sqaItemZl(_sqaClipCal14(p), it.data, srcStartW, sp0);   // v914
     if (zl == null) return sp0;
     return _sqaSpanForZlAt(p, it.data, _tDI2 / 7, zl);
   };
@@ -29440,6 +29588,7 @@ function sqaPasteSelection(anchorKey) {
   }
 
   sqaSnapshot('lipire zonă');
+  const _noi14 = _sqaClipTrades14(p);   // v914
   const _tmPre = new Set(Object.keys(p.sqa.items));   // v452
 
   // ── ACTUAL PASTE ──
@@ -29542,7 +29691,10 @@ function sqaPasteSelection(anchorKey) {
   _sqaAnchorClear();
   saveProjects(); renderSQA();
   const msg = `Lipit: ${pasted} act. + ${pastedMs} milest.` + (pastedDeps ? ` + ${pastedDeps} linii` : '') + (skipped ? ` · ${skipped} sărite (în afara grilei)` : '');
-  toast(msg);
+  if (_alt14) {   // v914
+    const nr = (n, unu, multe) => n ? n + ' ' + (n === 1 ? unu : multe) : '';
+    toast('Lipit: ' + ([nr(pasted, 'activitate', 'activități'), nr(pastedMs, 'milestone', 'milestone-uri'), nr(pastedDeps, 'legătură', 'legături')].filter(Boolean).join(', ') || 'nimic') + (skipped ? ' · ' + skipped + (skipped === 1 ? ' a rămas afară' : ' au rămas afară') + ' (rândurile sau săptămânile se termină aici) — lipește mai sus sau mai devreme' : '') + _sqaTradesTxt14(p, _noi14), 5000);
+  } else toast(msg);
   lpsTeamCheckPaste(_tmPre);   // v452
 }
 
@@ -35651,7 +35803,7 @@ function sqaUndo() { _lpsGoMemo09 = null; _lpsAncMemo14 = null;   /* v809: pasti
   const p = state.currentProject;
   if (!p || !p.sqa) return;
   const snap = _sqaUndoStack.pop();
-  _sqaRedoStack.push({ sqa: JSON.parse(JSON.stringify(p.sqa)), ap: JSON.parse(JSON.stringify(p.actionPlan || [])), cats: JSON.parse(JSON.stringify(p.categories || [])), ack: JSON.parse(JSON.stringify(p.confAck || {})), hol: JSON.parse(JSON.stringify(p.holidays || [])), label: snap.label });
+  _sqaRedoStack.push({ sqa: JSON.parse(JSON.stringify(p.sqa)), ap: JSON.parse(JSON.stringify(p.actionPlan || [])), cats: JSON.parse(JSON.stringify(p.categories || [])), ack: JSON.parse(JSON.stringify(p.confAck || {})), hol: JSON.parse(JSON.stringify(p.holidays || [])), label: snap.label, trd14: snap.trd14 });
   _sqaSkipSnapshot = true;
   p.sqa = snap.sqa;
   if (snap.ap) p.actionPlan = snap.ap;   // v378
@@ -35663,6 +35815,7 @@ function sqaUndo() { _lpsGoMemo09 = null; _lpsAncMemo14 = null;   /* v809: pasti
   // (undo pierdut la prima navigare + revizia SQA poluată cu date MPP).
   if (_sqaMode === 'mpp') { const _mr = activeMppRev(p); if (_mr) _mr.data = p.sqa; }
   else { const _ar = activeSqaRev(p); if (_ar) _ar.data = p.sqa; }
+  if (snap.trd14) _sqaTradesUndo14(p, snap.trd14, true);   // v914
   saveProjects();
   _sqaSkipSnapshot = false;
   renderSQA();
@@ -35678,7 +35831,7 @@ function sqaRedo() { _lpsGoMemo09 = null; _lpsAncMemo14 = null;   /* v809: pasti
   const p = state.currentProject;
   if (!p || !p.sqa) return;
   const snap = _sqaRedoStack.pop();
-  _sqaUndoStack.push({ sqa: JSON.parse(JSON.stringify(p.sqa)), ap: JSON.parse(JSON.stringify(p.actionPlan || [])), cats: JSON.parse(JSON.stringify(p.categories || [])), ack: JSON.parse(JSON.stringify(p.confAck || {})), hol: JSON.parse(JSON.stringify(p.holidays || [])), label: snap.label });
+  _sqaUndoStack.push({ sqa: JSON.parse(JSON.stringify(p.sqa)), ap: JSON.parse(JSON.stringify(p.actionPlan || [])), cats: JSON.parse(JSON.stringify(p.categories || [])), ack: JSON.parse(JSON.stringify(p.confAck || {})), hol: JSON.parse(JSON.stringify(p.holidays || [])), label: snap.label, trd14: snap.trd14 });
   _sqaSkipSnapshot = true;
   p.sqa = snap.sqa;
   if (snap.ap) p.actionPlan = snap.ap;   // v378
@@ -35690,6 +35843,7 @@ function sqaRedo() { _lpsGoMemo09 = null; _lpsAncMemo14 = null;   /* v809: pasti
   // (undo pierdut la prima navigare + revizia SQA poluată cu date MPP).
   if (_sqaMode === 'mpp') { const _mr = activeMppRev(p); if (_mr) _mr.data = p.sqa; }
   else { const _ar = activeSqaRev(p); if (_ar) _ar.data = p.sqa; }
+  if (snap.trd14) _sqaTradesUndo14(p, snap.trd14, false);   // v914
   saveProjects();
   _sqaSkipSnapshot = false;
   renderSQA();
@@ -36591,6 +36745,8 @@ function _doDuplicate(id, mode) {
         sqaCopySelection();
         return;
       }
+      // v914: Ctrl+C cu mouse-ul peste un milestone = copiază milestone-ul
+      { const m14 = document.querySelector('.sqaMsItem:hover'); if (m14) { e.preventDefault(); sqaCopyMilestone(m14.dataset.key, parseInt(m14.dataset.idx || '0')); return; } }
       // Ctrl+C cu mouse-ul peste o bară = copiază activitatea (simetric cu Ctrl+V la lipire).
       // Pe celulele-coadă ale barei (markerii _sf) urmărim pointerul spre celula-acasă.
       if (_sqaHoverKey) {
@@ -36604,7 +36760,7 @@ function _doDuplicate(id, mode) {
           return;
         }
       }
-      toast('Ține cursorul peste o activitate și apasă Ctrl+C');
+      toast('Ține cursorul peste o activitate sau un milestone și apasă Ctrl+C');
     }
     // v397: Ctrl+X = TAIE (zona selectata sau activitatea de sub cursor); sursele raman
     // vizibile semi-transparent cu contur punctat si dispar abia la lipire. Esc anuleaza.
@@ -36653,8 +36809,7 @@ function _doDuplicate(id, mode) {
         toast('Selectează rândul sub care să lipesc (click pe numele lui din stânga), apoi Ctrl+V');
         return;
       }
-      e.preventDefault();
-      _sqaDoPaste();   // v397: tinta = ancora aleasa cu click, altfel celula de sub cursor
+      _sqaPasteKey14();   // v397: tinta = ancora aleasa cu click, altfel celula de sub cursor; v914: fara preventDefault, ca browserul sa trimita ce e in clipboard
     }
   });
 })();
