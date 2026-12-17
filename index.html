@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v920</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v921</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -15272,14 +15272,13 @@ function mppRevToolbarHTML() {
   const active = activeMppRev(p);
   if (!active) return '';
   let activeLbl = active.nume + ' · ' + _sqaRevDate(active.createdAt);
-  const _exW = (_lpsZone === 'exec' && mppPlanRev(p));   // v366: martorul paginii de lucru
   const draft9 = _lpsMppDraft(p);
   return `
     <div style="position:relative;display:flex;align-items:center;gap:4px">
-      ${(active && active.replan) ? `<span title="MPP nou în lucru — aici gândești planul, liber (fără Data de referință). Execuția și ședințele rămân pe gridul LIVE." style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;background:linear-gradient(135deg,#D97706,#B45309);color:white;border-radius:8px;font-size:11.5px;font-weight:800;letter-spacing:.4px;white-space:nowrap;box-shadow:0 1px 4px rgba(180,83,9,.35)"><i class="ti ti-pencil" style="font-size:13px"></i> MPP NOU · ÎN LUCRU${active._fromZero ? ' (de la zero)' : ''}</span>` : _exW ? `<span title="Ești în MPP-Live — execuția, caietul viu: tot ce faci aici (sarcini, evaluări, reprogramări) se scrie în execuție" style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;background:linear-gradient(135deg,#185FA5,#14497e);color:white;border-radius:8px;font-size:11.5px;font-weight:800;letter-spacing:.4px;white-space:nowrap;box-shadow:0 1px 4px rgba(20,73,126,.35)"><i class="ti ti-player-play" style="font-size:13px"></i> MPP-LIVE · EXECUȚIA</span>` : ''}
+      ${(active && active.replan) ? `<span title="MPP nou în lucru — aici gândești planul, liber (fără Data de referință). Execuția și ședințele rămân pe gridul LIVE." style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;background:linear-gradient(135deg,#D97706,#B45309);color:white;border-radius:8px;font-size:11.5px;font-weight:800;letter-spacing:.4px;white-space:nowrap;box-shadow:0 1px 4px rgba(180,83,9,.35)"><i class="ti ti-pencil" style="font-size:13px"></i> MPP NOU · ÎN LUCRU${active._fromZero ? ' (de la zero)' : ''}</span>` : ''}
       ${(() => { const _pl = mppPlanRev(p);
         return _pl
-          ? `<span onclick="mppBaselineOpen()" title="Baza de referință — finalizată, înghețată. Click = Comparația plan vs. real; bazele se văd în fereastra Plan" style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border:1px solid #86EFAC;background:#F0FDF4;color:#15803d;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap"><i class="ti ti-flag-check"></i> ${_sqaEsc(_pl.nume)} · ${_sqaRevDate(_pl.createdAt)}</span>`
+          ? ''   // v921: fără pastila „MPP-LIVE · EXECUȚIA" și butonul verde „MPP n · dată" (repetau filele 3.2 și 3.3)
           : `<button class="btn btn-sm" onclick="mppFinalizeAsk()" title="Planul devine baza înghețată MPP 0; tu lucrezi mai departe pe execuție" style="padding:3px 10px;white-space:nowrap;background:#15803d;border-color:#15803d;color:white;font-weight:800"><i class="ti ti-flag-check"></i> Finalizează planul</button>`; })()}
       ${(_lpsZone === 'plan' && active && active.replan)
         ? `<button class="btn btn-sm" onclick="mppReplanFinalizeAsk()" style="padding:3px 10px;white-space:nowrap;background:#15803d;border-color:#15803d;color:white;font-weight:800" title="Îngheață acest MPP ca bază (${_lpsNextBaseName(p)}) — execuția trece automat pe el"><i class="ti ti-flag-check"></i> Finalizează — ${_lpsNextBaseName(p)}</button>
@@ -16409,7 +16408,6 @@ function _cmpRender() {
     <div id="mppBaseModal" style="position:fixed;left:0;right:0;bottom:0;top:${_lpsDosTop21()}px;z-index:520;background:var(--bg);display:flex;flex-direction:column">
       <div style="background:#fff;border-bottom:1px solid #E7ECF2;padding:11px 1.2rem;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
         <span style="font-size:15.5px;font-weight:800;color:#14293F"><i class="ti ti-versions" style="color:#185FA5"></i> Plan vs. execuție</span>
-        <span style="font-size:11.5px;color:var(--text2);background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:2px 10px;font-weight:700;white-space:nowrap">Referință: ${_dupEsc(base.rev.nume || '')}${base.rev.baseline ? ' ★' : ''} · salvată ${_sqaRevDate(base.rev.createdAt || '')}</span>
         <span style="font-size:10.5px;color:var(--text3);font-weight:700;white-space:nowrap" title="Diagnostic: câte activități vede comparația pe fiecare parte">plan: ${A.length} · real: ${B.length}</span>
         <span style="font-size:11px;font-weight:800;letter-spacing:.4px;color:var(--text3);text-transform:uppercase">Bază</span>
         ${selHTML('b', _cmpBaseId, plans.filter(x => !x.live))}
