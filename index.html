@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v919</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v920</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -5831,35 +5831,29 @@ function pepExportExcel() {
   ], [24, 30]);
   // ── 2. PREZENȚĂ (toate ședințele) ──
   if (!Array.isArray(p.pepPersons)) p.pepPersons = [];
-  const rows = [
-    ...(p.trades || []).map(t => ({ key: 'trade:' + t.name, label: t.name, person: false })),
-    ...p.pepPersons.map(n => ({ key: 'person:' + n, label: n, person: true }))
-  ];
-  const attHead = ['Trade / Persoană', 'Reprezentant (PEP ' + selIdx + ')'];
+  const rows = _pepAttRows20(p);   // v920: pe oameni, ca la 4.2
+  const attHead = ['Persoană / Trade', 'Trade-uri / Rol', 'Reprezentant (PEP ' + selIdx + ')'];
   meetings.forEach(mm => attHead.push('PEP ' + mm.idx + ' (' + mm.date.getDate() + '.' + String(mm.date.getMonth() + 1).padStart(2, '0') + ')'));
   const attAoa = [attHead];
-  const stTxt = v => v === 'present' ? 'Prezent' : v === 'absent' ? 'Absent' : v === 'late' ? 'Întârziat' : '';
+  const stTxt = v => v === 'present' ? 'Prezent' : v === 'absent' ? 'Absent' : v === 'late' ? 'Întârziat' : v === 'rep' ? 'Reprezentat' : '';
   rows.forEach(r => {
-    const row = [r.label];
-    if (r.person) row.push('—');
-    else {
-      const reps = (pepData(p, selIdx).reps || {});
-      const tdef = (p.trades || []).find(t => t.name === r.label);
-      row.push((reps[r.key] !== undefined) ? reps[r.key] : ((tdef && tdef.contact) || ''));
-    }
+    const reps = (pepData(p, selIdx).reps || {});
+    const repT = r.vechi ? [] : r.person ? (r.trades || []) : [r.label];
+    const repN = repT.map(tn => { const tdef = (p.trades || []).find(t => t.name === tn); return (reps['trade:' + tn] !== undefined) ? reps['trade:' + tn] : ((tdef && tdef.contact) || ''); });
+    const row = [r.label, r.sub || '', [...new Set(repN.filter(Boolean))].join(', ')];
     meetings.forEach(mm => {
       const att = pepData(p, mm.idx).attendance || {};
       row.push(stTxt(att[r.key]));
     });
     attAoa.push(row);
   });
-  const totRow = ['Total prezență', ''];
+  const totRow = ['Total prezență', '', ''];
   meetings.forEach(mm => {
     const att = pepData(p, mm.idx).attendance || {};
     totRow.push(Object.values(att).filter(v => v === 'present' || v === 'late' || v === 'rep').length);
   });
   attAoa.push(totRow);
-  addSheet('Prezență', attAoa, [26, 22].concat(meetings.map(() => 13)));
+  addSheet('Prezență', attAoa, [26, 40, 22].concat(meetings.map(() => 13)));
   // ── 3. ANGAJAMENTE (fereastra ședinței selectate) ──
   const angAoa = [['Zi', 'Sarcină', 'Activitate', 'Trade', 'Responsabil', 'Echipă', 'Echipamente', 'Status', 'Motiv Not Done', 'Reprogramat']];
   list.forEach(c => {
@@ -5957,14 +5951,15 @@ async function pepExportRaport() {
 
   // ── S2: PARTICIPANȚI ȘI INTRODUCERE ──
   const att = e.attendance || {};
-  const attRows = [
-    ...(p.trades || []).map(t => ({ key: 'trade:' + t.name, label: t.name, fn: 'Responsabil ' + t.name.toLowerCase() })),
-    ...(Array.isArray(p.pepPersons) ? p.pepPersons : []).map(n => ({ key: 'person:' + n, label: n, fn: '' }))
-  ];
+  // v920: aceleași rânduri ca la 4.2; din cei vechi, doar cei marcați la ședința aceasta
+  const attRows = _pepAttRows20(p, idx).map(r => ({ key: r.key, label: r.label,
+    fn: r.liber ? 'trade fără responsabil' : (r.manual || r.vechi) ? '' : [(r.trades || []).length ? r.role : '', r.sub].filter(Boolean).join(' · ') }));
   const stTxtR = v => v === 'present' ? '<b style="color:#16a34a">Prezent</b>' : v === 'late' ? '<b style="color:#d97706">Întârziat</b>' : v === 'absent' ? '<b style="color:#dc2626">Absent</b>' : v === 'rep' ? '<b style="color:#185FA5">Reprezentat</b>' : '<span style="color:#999">—</span>';
-  const attTable = `<table style="border-collapse:collapse;width:100%;font-size:14px">
+  // v920: lista lungă se strânge, ca să încapă toată pe pagină
+  const nA20 = attRows.length, fA20 = nA20 > 28 ? 10.5 : nA20 > 18 ? 11.5 : nA20 > 12 ? 12 : 14, pA20 = nA20 > 28 ? 1 : nA20 > 18 ? 2.5 : nA20 > 12 ? 4.5 : 8;
+  const attTable = `<table style="border-collapse:collapse;width:100%;font-size:${fA20}px">
       <tr><th style="background:#4A7EB5;color:white;text-align:left;padding:9px 14px;font-weight:800">Nume / Trade</th><th style="background:#4A7EB5;color:white;text-align:left;padding:9px 14px;font-weight:800">Funcție</th><th style="background:#4A7EB5;color:white;text-align:left;padding:9px 14px;font-weight:800">Prezența</th></tr>
-      ${attRows.map((r, i) => `<tr style="background:${i % 2 ? '#EDF1F7' : '#DCE4EF'}"><td style="padding:8px 14px;font-weight:700">${esc(r.label)}</td><td style="padding:8px 14px">${esc(r.fn)}</td><td style="padding:8px 14px">${stTxtR(att[r.key])}</td></tr>`).join('')}
+      ${attRows.map((r, i) => `<tr style="background:${i % 2 ? '#EDF1F7' : '#DCE4EF'}"><td style="padding:${pA20}px 14px;font-weight:700">${esc(r.label)}</td><td style="padding:${pA20}px 14px">${esc(r.fn)}</td><td style="padding:${pA20}px 14px">${stTxtR(att[r.key])}</td></tr>`).join('')}
     </table>`;
   const durTxt = e.startedAt ? (' · durata ' + _pepDurFmt((e.finishedAt ? new Date(e.finishedAt) : new Date()) - new Date(e.startedAt))) : '';
   slide(`${H1('Participanți și introducere')}
@@ -7871,7 +7866,7 @@ function pepTabOverviewHTML(p, m) {
   // prezența pe scurt
   const att = (d.attendance || {});
   let aP = 0, aL = 0, aA = 0, aR = 0;
-  Object.values(att).forEach(v => { if (v === 'p') aP++; else if (v === 'l') aL++; else if (v === 'a') aA++; else if (v === 'r') aR++; });
+  Object.values(att).forEach(v => { if (v === 'present') aP++; else if (v === 'late') aL++; else if (v === 'absent') aA++; else if (v === 'rep') aR++; });
   const aTot = aP + aL + aA + aR;
   // backlog + avans
   const bkl = _vsaCollectBacklog(p).length;
@@ -7900,7 +7895,7 @@ function pepTabOverviewHTML(p, m) {
           ? `durata <b>${_pepDurFmt(new Date(d.finishedAt) - new Date(d.startedAt))}</b>`
           : `<b id="pepOvwDur" data-t0="${new Date(d.startedAt).getTime()}" data-pre="în desfășurare de " style="color:#16a34a;font-variant-numeric:tabular-nums">în desfășurare de ${_pepDurFmt(Date.now() - new Date(d.startedAt))}</b>`}</div>` : ''}
         <div style="font-size:11.5px;color:var(--text2);margin-top:3px"><i class="ti ti-window"></i> Fereastra: <b>${_fmt2(e.startIso)} → ${_fmt2(e.endIso)}</b></div>
-        ${aTot ? `<div style="font-size:11.5px;color:var(--text2);margin-top:3px"><i class="ti ti-users"></i> Prezența: <b style="color:#16a34a">${aP}✓</b>${aL ? ` · <b style="color:#d97706">${aL} întârz.</b>` : ''}${aA ? ` · <b style="color:#dc2626">${aA} abs.</b>` : ''}${aR ? ` · <b>${aR} repr.</b>` : ''}</div>` : `<div style="font-size:11.5px;color:var(--text3);margin-top:3px"><i class="ti ti-users"></i> Prezența nu e făcută încă</div>`}
+        ${aTot ? `<div style="font-size:11.5px;color:var(--text2);margin-top:3px"><i class="ti ti-users"></i> Prezența: <b style="color:#16a34a">${aP === 1 ? '1 prezent' : aP + ' prezenți'}</b>${aL ? ` · <b style="color:#d97706">${aL === 1 ? '1 întârziat' : aL + ' întârziați'}</b>` : ''}${aA ? ` · <b style="color:#dc2626">${aA === 1 ? '1 absent' : aA + ' absenți'}</b>` : ''}${aR ? ` · <b>${aR === 1 ? '1 reprezentat' : aR + ' reprezentați'}</b>` : ''}</div>` : `<div style="font-size:11.5px;color:var(--text3);margin-top:3px"><i class="ti ti-users"></i> Prezența nu e făcută încă</div>`}
       `, true)}
       ${_card(_eyebrow('Rezultatul ferestrei') + `
         ${g.tot ? `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
@@ -9226,15 +9221,50 @@ function mppOpenHistory(key) {
     </div>`);
 }
 // ── PREZENȚĂ (tab în pagina PEP) ─────────────────────────────────────
-// Rânduri = trade-uri (buline colorate) + persoane individuale (gestionate separat).
 // Coloane = toate ședințele PEP. Celulă → dropdown Prezent / Absent / Întârziat.
+// v920: rândurile sunt OAMENII din Setup › Responsabili (cu trade-urile lor dedesubt), apoi
+// trade-urile fără responsabil, apoi persoanele adăugate de mână. Cine are un marcaj la o ședință,
+// dar nu mai e în aceste liste, rămâne la sfârșit (`vechi`). Omul are cheia „person:Nume",
+// fie că vine din Setup, fie că e adăugat de mână, deci nu apare de două ori.
+// doarIdx = doar marcajele vechi ale acelei ședințe (pentru raportul PDF).
+function _pepAttRows20(p, doarIdx) {
+  const nk = s => String(s || '').trim().toLowerCase();
+  const rows = [], byName = new Map(), keys = new Set();
+  const om = (name, extra) => {
+    const n = String(name || '').trim();
+    if (!n || byName.has(nk(n))) return;
+    const r = Object.assign({ key: 'person:' + n, label: n, role: '', trades: [], person: true }, extra || {});
+    byName.set(nk(n), r); keys.add(r.key); rows.push(r);
+  };
+  const trades = p.trades || [];
+  (p.members || []).forEach(mb => { if (mb) om(mb.name, { role: String(mb.role || '').trim(), tradeM: mb.trade || '' }); });
+  trades.forEach(t => { if (nk(t.resp)) { om(t.resp); byName.get(nk(t.resp)).trades.push(t.name); } });
+  rows.forEach(r => {
+    if (!r.trades.length && !r.role && trades.some(t => t.name === r.tradeM)) r.role = r.tradeM;
+    r.sub = r.trades.length ? r.trades.join(', ') : r.role;
+  });
+  trades.forEach(t => {
+    const key = 'trade:' + t.name;
+    if (nk(t.resp) || keys.has(key)) return;
+    keys.add(key); rows.push({ key, label: t.name, color: t.color, sub: '', liber: true });
+  });
+  (Array.isArray(p.pepPersons) ? p.pepPersons : []).forEach(n => om(n, { sub: '', manual: true }));
+  (p.pepList || []).forEach(e => {
+    if (!e || (doarIdx && pepEntry(p, doarIdx) !== e)) return;
+    Object.keys(e.attendance || {}).forEach(key => {
+      if (!e.attendance[key] || keys.has(key)) return;
+      keys.add(key);
+      const name = key.replace(/^(trade|person):/, ''), tv = key.startsWith('trade:') && trades.find(t => t.name === name);
+      rows.push({ key, label: name, person: key.startsWith('person:'), color: tv ? tv.color : null, vechi: true,
+        sub: tv && nk(tv.resp) ? 'acum la ' + tv.resp.trim() : 'nu mai e în listă' });
+    });
+  });
+  return rows;
+}
 function pepTabAttendanceHTML(p, m) {
   const meetings = pepMeetings(p);
   if (!Array.isArray(p.pepPersons)) p.pepPersons = [];
-  const rows = [
-    ...(p.trades || []).map(t => ({ key: 'trade:' + t.name, label: t.name, color: t.color })),
-    ...p.pepPersons.map(n => ({ key: 'person:' + n, label: n, color: null, person: true }))
-  ];
+  const rows = _pepAttRows20(p);
   const fmtShort = d => d.getDate() + '.' + String(d.getMonth() + 1).padStart(2, '0');
   const _stBox = (bg, inner, extra) => `<span style="display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:5px;background:${bg};box-shadow:0 1px 2px rgba(0,0,0,.12);${extra || ''}">${inner}</span>`;
   const stIcon = v => {
@@ -9246,7 +9276,7 @@ function pepTabAttendanceHTML(p, m) {
   };
   // header coloane (matrice curată — reprezentanții stau sub matrice)
   const fmtPer = mm => (mm.startIso || '').split('-').reverse().slice(0, 2).join('.') + '–' + (mm.endIso || '').split('-').reverse().slice(0, 2).join('.');
-  let head = `<th style="position:sticky;left:0;background:var(--surface);z-index:3;text-align:left;padding:9px 12px;font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;min-width:185px;border-bottom:2px solid var(--border2)">Trade / Persoană</th>`;
+  let head = `<th style="position:sticky;left:0;background:var(--surface);z-index:3;text-align:left;padding:9px 12px;font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;min-width:185px;border-bottom:2px solid var(--border2)">Persoană / Trade</th>`;
   meetings.forEach(mm => {
     const isSel = mm.idx === m.idx;
     const mmLock = pepMeetingLocked(p, mm) ? ' <i class="ti ti-lock" style="font-size:8.5px;opacity:.7" title="Închisă — read-only"></i>' : (mm.isFuture ? ' <i class="ti ti-clock" style="font-size:8.5px;opacity:.5" title="Programată"></i>' : '');
@@ -9266,18 +9296,21 @@ function pepTabAttendanceHTML(p, m) {
   });
   // rândurile de prezență
   let body = '';
+  const grp20 = r => r.vechi ? 'Marcați la ședințe trecute' : r.liber ? 'Trade-uri fără responsabil' : r.manual ? 'Persoane adăugate de tine' : '';
+  const jsKey20 = k => _dupEsc(k.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
   rows.forEach((r, ri) => {
+    if (ri && grp20(r) && grp20(r) !== grp20(rows[ri - 1])) body += `<tr class="pepAttGrp20"><td style="position:sticky;left:0;background:var(--surface);z-index:2;padding:11px 12px 5px;font-size:11px;font-weight:800;color:var(--text3);white-space:nowrap;border-bottom:.5px solid var(--border)">${grp20(r)}</td><td colspan="${Math.max(meetings.length, 1)}" style="background:var(--surface);border-bottom:.5px solid var(--border)"></td></tr>`;
     const dot = r.color
       ? `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${r.color};margin-right:8px;border:1px solid rgba(0,0,0,.15);flex-shrink:0"></span>`
       : `<i class="ti ti-user" style="font-size:11px;color:var(--text3);margin-right:8px"></i>`;
-    const del = r.person ? `<button onclick="pepPersonRemove('${r.label.replace(/'/g, "\\'")}')" title="Elimină persoana" style="border:none;background:none;color:var(--text3);cursor:pointer;padding:0 2px;font-size:11px;opacity:.6"><i class="ti ti-x"></i></button>` : '';
+    const del = r.manual ? `<button onclick="pepPersonRemove('${jsKey20(r.label)}')" title="Elimină persoana" style="border:none;background:none;color:var(--text3);cursor:pointer;padding:0 2px;font-size:11px;opacity:.6"><i class="ti ti-x"></i></button>` : '';
     const zebra = ri % 2 ? 'var(--surface2)' : 'var(--surface)';
-    body += `<tr style="background:${zebra}"><td style="position:sticky;left:0;background:${zebra};z-index:2;padding:7px 12px;font-size:12.5px;font-weight:600;border-bottom:.5px solid var(--border);white-space:nowrap"><span style="display:flex;align-items:center"><span style="width:20px;font-size:9.5px;color:var(--text3);font-weight:700">${ri + 1}</span>${dot}<span style="overflow:hidden;text-overflow:ellipsis;max-width:150px">${_dupEsc(r.label)}</span><span style="flex:1"></span>${del}</span></td>`;
+    body += `<tr style="background:${zebra}"><td style="position:sticky;left:0;background:${zebra};z-index:2;padding:7px 12px;font-size:12.5px;font-weight:600;border-bottom:.5px solid var(--border);white-space:nowrap"><span style="display:flex;align-items:center"><span style="width:20px;font-size:9.5px;color:var(--text3);font-weight:700">${ri + 1}</span>${dot}<span style="min-width:0"><span style="display:block;overflow:hidden;text-overflow:ellipsis;max-width:300px">${_dupEsc(r.label)}</span>${r.sub ? `<span class="pepAttSub20" style="display:block;white-space:normal;max-width:300px;font-size:11px;font-weight:500;line-height:1.35;color:var(--text2)">${_dupEsc(r.sub)}</span>` : ''}</span><span style="flex:1"></span>${del}</span></td>`;
     meetings.forEach(mm => {
       const att = pepData(p, mm.idx).attendance || {};
       const v = att[r.key] || '';
       const isSel = mm.idx === m.idx;
-      body += `<td onclick="pepAttCellClick(event, ${mm.idx}, '${r.key.replace(/'/g, "\\'")}')" class="pepAttC" style="text-align:center;padding:6px 4px;cursor:pointer;border-bottom:.5px solid var(--border);${isSel ? 'background:rgba(24,95,165,.05);' : ''}" title="Click pentru a marca prezența">${stIcon(v)}</td>`;
+      body += `<td onclick="pepAttCellClick(event, ${mm.idx}, '${jsKey20(r.key)}')" class="pepAttC" style="text-align:center;padding:6px 4px;cursor:pointer;border-bottom:.5px solid var(--border);${isSel ? 'background:rgba(24,95,165,.05);' : ''}" title="Click pentru a marca prezența">${stIcon(v)}</td>`;
     });
     body += '</tr>';
   });
@@ -9305,6 +9338,7 @@ function pepTabAttendanceHTML(p, m) {
       ${legend}
       <span style="font-size:10.5px;color:var(--text3)"><i class="ti ti-hand-click"></i> click pe celulă = marchează</span>
       <span style="flex:1"></span>
+      <button class="btn btn-sm btn-primary" id="pepAttAll20" onclick="pepAttAllPresent20()" title="Marchează Prezent la toți cei nemarcați încă"><i class="ti ti-checks"></i> Toți prezenți</button>
       <button class="btn btn-sm" onclick="pepPersonAdd()"><i class="ti ti-user-plus"></i> Adaugă persoană</button>
       <button class="btn btn-sm" onclick="pepAttCopyPrev()" title="Copiază prezența din ședința anterioară ținută în ședința selectată"><i class="ti ti-copy"></i> La fel ca ședința trecută</button>
     </div>
@@ -9334,7 +9368,7 @@ function pepAttCellClick(ev, idx, rowKey) {
     ['', 'ti-eraser', 'var(--text3)', '— golește —']
   ];
   const html = opts.map(([v, ic, col, lbl]) => `
-    <div onclick="pepAttSet(${idx}, '${rowKey.replace(/'/g, "\\'")}', '${v}')" style="display:flex;align-items:center;gap:8px;padding:7px 13px;cursor:pointer;font-size:12.5px;font-weight:600;color:${col}" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+    <div onclick="pepAttSet(${idx}, '${_dupEsc(rowKey.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}', '${v}')" style="display:flex;align-items:center;gap:8px;padding:7px 13px;cursor:pointer;font-size:12.5px;font-weight:600;color:${col}" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
       <i class="ti ${ic}"></i> ${lbl}
     </div>`).join('');
   const x = Math.min(ev.clientX, window.innerWidth - 170);
@@ -9361,6 +9395,19 @@ function pepAttSet(idx, rowKey, val) {
   saveProjects();
   renderPEP();
 }
+// v920: „Toți prezenți" — Prezent la toate rândurile nemarcate încă; ce e marcat rămâne cum e.
+function pepAttAllPresent20() {
+  const p = state.currentProject, idx = _pepSelIdx;
+  if (!_pepGuardEdit(p, idx)) return;
+  const data = pepData(p, idx);
+  if (!data.attendance) data.attendance = {};
+  const gol = _pepAttRows20(p).filter(r => !r.vechi && !data.attendance[r.key]);
+  if (!gol.length) { toast('Toți sunt deja marcați'); return; }
+  gol.forEach(r => { data.attendance[r.key] = 'present'; });
+  saveProjects();
+  renderPEP();
+  toast(gol.length === 1 ? 'Un rând marcat Prezent' : gol.length + ' rânduri marcate Prezent');
+}
 // Editare reprezentant trade la ședința selectată (override per ședință;
 // default = contactul din definirea trade-ului; mai mulți → separați prin virgulă).
 function pepRepEdit(idx, rowKey) {
@@ -9385,7 +9432,7 @@ function pepPersonAdd() {
   const p = state.currentProject;
   if (!Array.isArray(p.pepPersons)) p.pepPersons = [];
   const n = name.trim();
-  if (p.pepPersons.includes(n)) { toast('Persoana există deja în listă'); return; }
+  if (_pepAttRows20(p).some(r => r.person && !r.vechi && r.label.toLowerCase() === n.toLowerCase())) { toast('Persoana există deja în listă'); return; }
   p.pepPersons.push(n);
   saveProjects();
   renderPEP();
@@ -9394,8 +9441,8 @@ function pepPersonRemove(name) {
   if (!confirm('Elimini persoana „' + name + '" din lista de prezență? Istoricul bifelor ei se șterge.')) return;
   const p = state.currentProject;
   p.pepPersons = (p.pepPersons || []).filter(n => n !== name);
-  // curăț bifele ei din toate ședințele
-  Object.values(p.pepData || {}).forEach(d => { if (d.attendance) delete d.attendance['person:' + name]; });
+  // curăț bifele ei din toate ședințele (v920: ele stau în p.pepList)
+  (p.pepList || []).forEach(e => { if (e && e.attendance) delete e.attendance['person:' + name]; });
   saveProjects();
   renderPEP();
 }
@@ -9405,12 +9452,12 @@ function pepAttCopyPrev() {
   const idx = _pepSelIdx;
   if (!idx || idx <= 1) { toast('Nu există ședință anterioară'); return; }
   if (!_pepGuardEdit(p, idx)) return;
-  const all = pepMeetings(p);
+  // v920: se copiază doar cine e azi în listă, nu și cei rămași din ședințele trecute
+  const azi20 = new Set(_pepAttRows20(p).filter(r => !r.vechi).map(r => r.key));
   let j = idx - 1, src = null;
   while (j >= 1) {
-    const mj = all.find(mm => mm.idx === j);
-    const att = pepData(p, j).attendance;
-    if (att && Object.keys(att).length) { src = att; break; }
+    const att = Object.fromEntries(Object.entries(pepData(p, j).attendance || {}).filter(([k]) => azi20.has(k)));
+    if (Object.keys(att).length) { src = att; break; }
     j--;
   }
   if (!src) { toast('Nicio ședință anterioară cu prezență completată'); return; }
