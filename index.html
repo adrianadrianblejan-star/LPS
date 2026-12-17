@@ -133,12 +133,13 @@
   .lps-dos-randc { display: flex; align-items: flex-end; gap: 4px; height: 32px; box-sizing: border-box; }
   .lps-dos-randc-setup { max-width: 1084px; margin: 0 auto; }
   .lps-dos-randc .lps-hdrtools { margin: 0 0 2px auto !important; flex-shrink: 0; }
-  .main.lps-dos-cmp .lps-dos-randc .lps-hdrtools > :nth-child(n+5) { display: none !important; }   /* v847: + butonul Conflicte */
+  .main.lps-dos-cmp .lps-dos-randc .lps-hdrtools > :nth-child(n+6) { display: none !important; }   /* v847: + butonul Conflicte; v926: + Legături lipsă */
+  @media (max-width: 1240px) { #lpsLegBtn26 .t26 { display: none; } }
   .lps-dos-randc .lps-dos-salveaza { margin: 0 0 3px auto; flex-shrink: 0; }
   .lps-dos-file { display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow: hidden; }
   .main.lps-dos-pep .lps-dos-file.cu-lista { padding-left: 216px; }
   /* v863: pe paginile PEP nu se arată Editare, Filtre și cele 3 butoane de legături (Setup rămâne) */
-  .main.lps-dos-pep .lps-hdrtools .lps-ed63, .main.lps-dos-pep #sqaFilterBtn, .main.lps-dos-pep #sqaDepsBtn, .main.lps-dos-pep #sqaDepFade, .main.lps-dos-pep #sqaDepColBtn52 { display: none !important; }
+  .main.lps-dos-pep .lps-hdrtools .lps-ed63, .main.lps-dos-pep #sqaFilterBtn, .main.lps-dos-pep #sqaDepsBtn, .main.lps-dos-pep #sqaDepFade, .main.lps-dos-pep #sqaDepColBtn52, .main.lps-dos-pep #lpsLegBtn26 { display: none !important; }   /* v926: + Legături lipsă */
   .main.lps-dos-pep .lps-fila { padding: 0 9px; gap: 5px; }
   #pepStepEmbed #actionPlanRoot table { min-width: 1300px; }   /* v866: coloana „Action" rămâne vizibilă și în fila 4.7 */   /* v863: zece file pe un rând și la 1366 px */
   @media (max-width: 1320px) { .main.lps-dos-pep .lps-dos-file.cu-lista { padding-left: 0; } }
@@ -1503,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v925</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v926</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -4468,7 +4469,8 @@ function goToPlanning(module) {
       <div class="lps-dos-randc">
         ${_dos.file}
         <div class="lps-hdrtools" style="display:flex;gap:6px;align-items:center;margin-bottom:4px">
-          ${activeModule === 'mpp' ? `<button class="sqa-tool-btn" id="lpsConfBtn47" onclick="lpsTeamConflictsReport()" title="Conflicte de resurse: activități care folosesc aceeași echipă sau același utilaj în aceeași perioadă, în planul de lucru"><i class="ti ti-alert-triangle"></i> Conflicte</button>` : ''}
+          ${activeModule === 'mpp' ? `<button class="sqa-tool-btn" id="lpsConfBtn47" onclick="lpsTeamConflictsReport()" title="Conflicte de resurse: activități care folosesc aceeași echipă sau același utilaj în aceeași perioadă, în planul de lucru"><i class="ti ti-alert-triangle"></i> Conflicte</button>
+          <button class="sqa-tool-btn" id="lpsLegBtn26" onclick="lpsLegOpen26()" title="Legături lipsă: activități și milestone-uri neterminate fără predecesor sau fără succesor, în planul de lucru"><i class="ti ti-link-off"></i> <span class="t26">Legături lipsă</span></button>` : ''}
           <div style="position:relative">
             <button class="sqa-tool-btn" id="lpsSetupMenuBtn" onclick="lpsSetupMenuToggle(event)" title="Configurarea proiectului: Info, Categorii, Trade, Responsabili, Resurse"><i class="ti ti-adjustments"></i> Setup <i class="ti ti-chevron-down" style="font-size:12px;color:var(--text3)"></i></button>
             <div id="lpsSetupMenu" style="display:none"></div>
@@ -18077,6 +18079,7 @@ function renderSQA() {
     }
     if (_winY) window.scrollTo(0, _winY);
     lpsConfBtn47();   // v847
+    lpsLegBtn26();
     sqaClipChip();
     sqaShowZoomBar();
     sqaShowSaveIndicator();
@@ -23391,6 +23394,77 @@ function lpsConfBtn47() {
   b.innerHTML = '<i class="ti ti-alert-triangle"></i> Conflicte (' + n + ')';
   b.style.cssText = n ? 'border-color:#B45309;color:#B45309;background:#FFF7ED;font-weight:700' : 'color:var(--text3)';
 }
+// ═══ v926 — LEGĂTURI LIPSĂ: activitățile și milestone-urile fără predecesor și / sau fără succesor, din planul de lucru ═══
+// Doar citește planul. Contează legăturile confirmate, și cele cu un milestone. Fără bifă: doar cele neterminate (milestone-ul: neconfirmat Done).
+let _leg26 = { p: null, f: '', toate: false, top: 0 };   // filtrul, bifa și locul din listă, ținute minte cât e deschis proiectul
+function _legDate26(p, toate) {
+  return _lpsOnWork46(p, () => {
+    const rev = activeMppRev(p), out = { tot: 0, l: [] };
+    if (!rev || !rev.data) return out;
+    const to = new Set(), fr = new Set();
+    (rev.data.deps || []).forEach(d => { if (d && d.confirmed !== false && !d.milestonePending) { to.add(d.to); fr.add(d.from); } });
+    const pune = (x, gata) => {
+      if (gata && !toate) return;
+      out.tot++;
+      x.np = !to.has(x.id); x.ns = !fr.has(x.id);
+      if (x.np || x.ns) out.l.push(x);
+    };
+    _cmpItems(p, rev).forEach(y => {
+      const s = _istStare24(p, y), r = s.ramase;
+      pune({ ms: false, id: y.id, sari: y.key, laneId: y.laneId, trade: y.trade, desc: y.desc, a: s.r0 || r[0] || s.plan[0], z: r.length ? r[r.length - 1] : (s.r1 || s.plan[s.plan.length - 1]) }, s.terminata);
+    });
+    Object.entries(rev.data.milestones || {}).forEach(([key, v]) => (Array.isArray(v) ? v : [v]).forEach(m => {
+      if (m && m._id) pune({ ms: true, id: m._id, sari: 'ms:' + m._id, laneId: key.split('__')[0], trade: m.trade || '', desc: m.desc || '', a: m.date || '', z: m.date || '' }, m.status === 'done');
+    }));
+    return out;
+  });
+}
+function lpsLegBtn26() {
+  const b = document.getElementById('lpsLegBtn26'), p = state.currentProject; if (!b || !p) return;
+  let n = 0; try { n = _legDate26(p, false).l.length; } catch (e) { _lpsErrPush({ msg: 'butonul Legături lipsă: ' + (e && e.message ? e.message : e), src: 'lpsLegBtn26', t: Date.now() }); }
+  b.innerHTML = '<i class="ti ti-link-off"></i> <span class="t26">Legături lipsă</span> (' + n + ')';
+  b.style.color = n ? '' : 'var(--text3)';
+}
+function lpsLegOpen26(f, toate) {
+  const p = state.currentProject; if (!p) return;
+  if (_leg26.p !== p.id) _leg26 = { p: p.id, f: '', toate: false, top: 0 };
+  if (f !== undefined) { _leg26.f = f; _leg26.top = 0; }
+  if (toate !== undefined) { _leg26.toate = !!toate; _leg26.top = 0; }
+  const { tot, l } = _legDate26(p, _leg26.toate), sel = _leg26.f, E = _dupEsc;
+  const A = l.filter(x => x.np), B = l.filter(x => x.ns), C = l.filter(x => x.np && x.ns), L = sel === 'p' ? A : sel === 's' ? B : sel === 'a' ? C : l;
+  // ordinea de pe grid: categorii, sectoare, sub-sectoare, rânduri
+  const rg = new Map(), rev = activeMppRev(p), lanes = ((rev || {}).data || {}).lanes || {};
+  (p.categories || []).forEach(cat => (cat.sectors || []).forEach(sec => _lpsSecUnits(sec).forEach(u => (lanes[u.id] || []).forEach(z => rg.set(z.id, rg.size)))));
+  const rang = x => rg.has(x.laneId) ? rg.get(x.laneId) : 1e6, g = new Map();
+  const cate = X => { const m = X.filter(x => x.ms).length, n = X.length - m; return n + (n === 1 ? ' activitate' : ' activități') + ' · ' + m + (m === 1 ? ' milestone' : ' milestone-uri'); };
+  _lpsOnWork46(p, () => L.slice().sort((a, b) => rang(a) - rang(b)).forEach(x => { const loc = _sqaAncLoc9(x.id); if (!g.has(loc)) g.set(loc, []); g.get(loc).push(x); }));
+  const card = (k, X, t) => `<button type="button" data-leg="${k}" aria-pressed="${sel === k}" onclick="lpsLegOpen26('${sel === k ? '' : k}')" style="flex:1;text-align:left;font:inherit;color:var(--text);cursor:pointer;padding:${sel === k ? '9px 13px' : '10px 14px'};border-radius:8px;border:${sel === k ? '2px solid #185FA5' : '1px solid var(--border2)'};background:${sel === k ? '#E6F1FB' : 'var(--surface)'}"><span style="display:block;font-size:22px;font-weight:700;line-height:1.2">${X.length}</span><span style="display:block;font-size:13px;font-weight:600">${t}</span><span style="display:block;font-size:12px;color:var(--text2)">${cate(X)}</span></button>`;
+  const G = 'display:grid;grid-template-columns:minmax(0,1fr) 132px 92px 92px;gap:8px;align-items:center', are = m => m ? '<span style="color:#A32D2D;font-weight:600">lipsește</span>' : '<span style="color:#3B6D11">✓ are</span>';
+  const culori = {}; (p.trades || []).forEach(t => { culori[t.name] = t.color; });
+  const rand = x => `<div class="leg26" style="${G};padding:6px 8px;border-bottom:1px solid var(--border)"><button type="button" title="Click: dus pe grid la ${x.ms ? 'acest milestone' : 'această activitate'}" onclick="lpsLegGo26('${encodeURIComponent(x.sari).replace(/'/g, '%27')}')" style="display:flex;align-items:baseline;gap:7px;font:inherit;border:0;background:none;text-align:left;padding:0;cursor:pointer;color:#185FA5;font-weight:600;min-width:0"><span style="width:10px;height:10px;${x.ms ? 'transform:rotate(45deg)' : 'border-radius:50%'};background:${E(culori[x.trade] || '#888780')};flex-shrink:0"></span><span style="min-width:0">${E(x.trade + (x.desc ? ' · ' + x.desc : ''))}</span><i class="ti ti-arrow-right" style="font-size:13px;flex-shrink:0"></i></button><span style="color:var(--text2)">${x.a ? _istZi24(x.a) + (x.a === x.z ? '' : ' – ' + _istZi24(x.z).slice(3)) : 'fără dată'}</span><span>${are(x.np)}</span><span>${are(x.ns)}</span></div>`;
+  const net = _leg26.toate ? '' : ' neterminate', gol = l.length ? 'Nimic aici.' : tot ? 'Toate activitățile și milestone-urile' + net + ' au predecesor și succesor.' : 'Planul nu are activități sau milestone-uri' + net + '.';
+  closeModal('lpsLegModal26');
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal-backdrop" id="lpsLegModal26" style="z-index:620" onclick="if(event.target===this)lpsLegClose26()">
+      <div class="modal" style="max-width:720px;display:flex;flex-direction:column;max-height:86vh;font-size:13px;line-height:1.5">
+        <div class="modal-header" style="align-items:flex-start">
+          <div><div class="modal-title"><i class="ti ti-link-off"></i> Legături lipsă</div>
+            <div id="lpsLegRez26" style="color:var(--text2);margin-top:4px">${l.length} din ${tot} activități și milestone-uri${net} nu ${l.length === 1 ? 'are' : 'au'} predecesor sau succesor</div></div>
+          <button class="btn btn-sm" title="Închide" onclick="lpsLegClose26()"><i class="ti ti-x"></i></button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">${card('p', A, 'fără predecesor')}${card('s', B, 'fără succesor')}${card('a', C, 'fără amândouă')}</div>
+        <label style="cursor:pointer;color:var(--text2);margin-bottom:8px;align-self:flex-start"><input type="checkbox" id="lpsLegToate26" ${_leg26.toate ? 'checked' : ''} onchange="lpsLegOpen26(undefined,this.checked)" style="vertical-align:-2px;margin-right:6px">Arată și ce e terminat</label>
+        <div style="${G};font-size:12px;color:var(--text2);padding:6px 8px;border-bottom:1px solid var(--border2)"><span>Activitate / ◆ Milestone</span><span>Perioada</span><span>Predecesor</span><span>Succesor</span></div>
+        <div id="lpsLegLista26" style="overflow:auto;flex:1;min-height:0">${L.length ? [...g].map(([loc, r]) => `<div style="font-size:12px;font-weight:700;color:var(--text2);padding:10px 8px 2px">${E(loc || 'Fără sector')}</div>` + r.sort((a, b) => a.a === b.a ? 0 : (a.a || '9') < (b.a || '9') ? -1 : 1).map(rand).join('')).join('') : `<div style="color:var(--text2);padding:16px 8px">${gol}</div>`}</div>
+      </div>
+    </div>`);
+  const li = document.getElementById('lpsLegLista26'); if (li) li.scrollTop = _leg26.top;
+}
+function lpsLegClose26() {
+  const li = document.getElementById('lpsLegLista26'); if (li) _leg26.top = li.scrollTop;   // la redeschidere, lista e unde a rămas
+  closeModal('lpsLegModal26');
+}
+function lpsLegGo26(encKey) { lpsLegClose26(); lpsConfRepGo45(encKey); }
 let _confRep46 = false;
 // v472: raportul „Conflicte echipe" — toate suprapunerile curente, doar citire
 function lpsTeamConflictsReport() {
