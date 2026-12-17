@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v921</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v922</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -13726,6 +13726,7 @@ function _sqaCutBuildOccupied(itemKeys) {
 // TAIE zona selectata: copiaza + marcheaza sursele; ele dispar abia la lipire
 function sqaCutSelection() {
   if (!_sqaSel || _sqaSel.cells.size === 0) return;
+  if (_sqaIncuiat22(true)) return;   // v922
   const p = state.currentProject;
   const { minRI, maxRI, minCI, maxCI } = _sqaSel.bounds;
   const allRows = [...document.querySelectorAll('#sqaBody .sqaLaneRow')];
@@ -17619,6 +17620,14 @@ document.addEventListener('wheel', ev => {
 window.addEventListener('unhandledrejection', ev => { const r = ev.reason; _lpsErrShow('Promise: ' + ((r && (r.stack || r.message)) || r)); });
 
 let _lpsPlanFrozen = false, _lpsPlanFrozenRev = null;   // v363
+// v922: planul de pe ecran e doar de citit — 2 SQA încuiat sau 3.1 MPP bază. Cât e așa, gridul nu arată
+// butoanele care schimbă planul din capul lui, iar Delete și Ctrl+X nu fac nimic și spun de ce.
+function _sqaIncuiat22(spune) {
+  const p = state.currentProject;
+  const sqa = _sqaMode === 'sqa' && !!(p && p.sqaFrozen), baza = _sqaMode === 'mpp' && _lpsZone === 'plan' && _lpsPlanFrozen;
+  if (spune && (sqa || baza)) toast(sqa ? 'SQA e încuiat — apasă „Deblochează" ca să modifici' : 'MPP bază e încuiat — lucrul se face în 3.2 MPP-Live');
+  return sqa || baza;
+}
 let _lpsPlanViewId = null;   // v518: ce referință se vede pe pastila PLAN (null = cea actuală)
 function _lpsBaselines(p) {
   return ((p && p.mppRevs) || []).filter(r => r && r.planFinalizedAt)
@@ -17752,7 +17761,7 @@ function renderSQA() {
             <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);flex:1">Sector / Rând</span>
             ${(() => { const _ao = (p.categories || []).some(c => !c.collapsed); return `<button onclick="sqaToggleAllCollapse()" title="${_ao ? 'Restrânge tot (toate categoriile)' : 'Deschide tot (categorii, sectoare, sub-sectoare)'}"
               style="background:var(--surface);border:1px solid var(--border2);border-radius:6px;cursor:pointer;padding:4px 6px;height:26px;display:flex;align-items:center;color:var(--text2);flex-shrink:0"><i class="ti ti-chevrons-${_ao ? 'up' : 'down'}" style="font-size:13px"></i></button>`; })()}
-            <button onclick="sqaAddCategory()" style="background:#EFB100;border:none;border-radius:6px;cursor:pointer;padding:4px 8px;font-size:12px;font-weight:700;color:white;display:flex;align-items:center;gap:3px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.15)" title="Adaugă categorie"><i class="ti ti-plus" style="font-size:13px"></i> Categorie</button>
+            ${_sqaIncuiat22() ? '' : `<button onclick="sqaAddCategory()" style="background:#EFB100;border:none;border-radius:6px;cursor:pointer;padding:4px 8px;font-size:12px;font-weight:700;color:white;display:flex;align-items:center;gap:3px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.15)" title="Adaugă categorie"><i class="ti ti-plus" style="font-size:13px"></i> Categorie</button>`}
           </div>
           <!-- COL HEADERS -->
           <div style="display:flex;height:${HH}px;">
@@ -17772,14 +17781,14 @@ function renderSQA() {
               <div class="sqaHdr wkHdr02" data-ci="${ci}" onclick="event.stopPropagation();wkToggle02(${ci})" title="Săptămâna ${i02.range} (CW${i02.cw}) e strânsă — click ca s-o desfaci" style="position:relative;width:${WK_S02}px;flex-shrink:0;height:${HH}px;box-sizing:border-box;border-bottom:1.5px solid var(--border2);border-right:.5px solid var(--border);background:#CBD5E1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;overflow:hidden;color:#334155"><span style="font-size:10px;line-height:1">▶</span><span style="font-size:8px;font-weight:700;line-height:1">${i02.cw}</span></div>`; }
               return `
               <div class="sqaHdr" data-ci="${ci}" onclick="sqaHdrSelectCol(event,${ci})" title="Click = selectează toată coloana · Shift+click pe alt cap = extinde" style="position:relative;width:${CW}px;height:${HH}px;border-bottom:1.5px solid var(--border2);border-right:.5px solid var(--border);background:var(--surface2);display:flex;align-items:center;padding:0 6px ${dayStripH}px 6px;gap:4px;cursor:pointer">
-                ${_sqaMode === 'mpp' ? '' : `<button class="sqaInsBtn" onclick="sqaInsCol(${ci})" style="position:absolute;left:-9px;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;background:var(--accent);color:white;border:none;cursor:pointer;font-size:14px;font-weight:700;display:none;align-items:center;justify-content:center;z-index:5;line-height:1">+</button>`}
+                ${_sqaMode === 'mpp' || _sqaIncuiat22() ? '' : `<button class="sqaInsBtn" onclick="sqaInsCol(${ci})" style="position:absolute;left:-9px;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;background:var(--accent);color:white;border:none;cursor:pointer;font-size:14px;font-weight:700;display:none;align-items:center;justify-content:center;z-index:5;line-height:1">+</button>`}
                 ${lblHTML}
                 ${(_sqaMode === 'mpp' && _mppStartMon) ? `<button class="wkBtn02" onclick="event.stopPropagation();wkToggle02(${ci})" onmousedown="event.stopPropagation()" style="background:none;border:1px solid var(--border2);border-radius:4px;cursor:pointer;color:var(--text3);padding:0 3px;font-size:9px;line-height:13px;flex-shrink:0" title="Strânge săptămâna (doar afișare)">◀</button>` : ''}
                 <button onclick="sqaCopyCol(${ci})" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:1px" title="Copiază coloana"><i class="ti ti-copy" style="font-size:10px"></i></button>
-                ${_sqaMode === 'mpp' ? '' : `<button onclick="sqaDelCol(${ci})" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:1px" title="Șterge"><i class="ti ti-x" style="font-size:10px"></i></button>`}
+                ${_sqaMode === 'mpp' || _sqaIncuiat22() ? '' : `<button onclick="sqaDelCol(${ci})" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:1px" title="Șterge"><i class="ti ti-x" style="font-size:10px"></i></button>`}
                 ${_dayZoom ? _mppDayHeaderStrip(ci, CW) : ''}
               </div>`;}).join('')}
-            <div onclick="sqaAddCol()" style="width:48px;height:${HH}px;border-bottom:1.5px solid var(--border2);background:var(--surface2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text3);font-size:22px" title="Adaugă săptămână">+</div>
+            ${_sqaIncuiat22() ? `<div style="width:48px;height:${HH}px;border-bottom:1.5px solid var(--border2);background:var(--surface2)"></div>` : `<div onclick="sqaAddCol()" style="width:48px;height:${HH}px;border-bottom:1.5px solid var(--border2);background:var(--surface2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text3);font-size:22px" title="Adaugă săptămână">+</div>`}
           </div>
         </div>
 
@@ -29585,6 +29594,7 @@ function sqaCopySelection() {
 
 function sqaDeleteSelection() {
   if (!_sqaSel || _sqaSel.cells.size === 0) return;
+  if (_sqaIncuiat22(true)) return;   // v922
   const p = state.currentProject;
   const cols = p.sqa.columns || [];
   const { minRI, maxRI, minCI, maxCI } = _sqaSel.bounds;
