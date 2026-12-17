@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v923</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v924</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -9212,69 +9212,227 @@ function mppCompressAheadGo(key) {
   renderSQA();
   toast('⏩ Comprimat — finish ' + cp.finNew.split('-').reverse().join('.') + '; succesorii s-au reașezat');
 }
-function mppOpenHistory(key) {
-  const p = state.currentProject;
-  const item = (p.sqa.items || {})[key];
-  if (!item) return;
-  const tdef = (p.trades || []).find(t => t.name === item.trade);
-  const dot = tdef && tdef.color ? `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tdef.color};vertical-align:middle;margin-right:5px"></span>` : '';
-  // sarcinile activității (toate, indiferent de perioadă)
-  const allOps = [];
-  Object.keys(item.daily || {}).sort().forEach(iso => {
-    _dayOps(item.daily[iso]).forEach(o => {
-      if (o && (o.text || o.status)) allOps.push({ iso, o });
+// ═══ v924 — ISTORICUL ACTIVITĂȚII (Dan, 17.12: „nu sunt utile, nu se înțelege nimic") ═══
+// Fereastra răspunde, în ordine: cu cât a întârziat față de planul de bază, de ce, și ce s-a întâmplat la fiecare
+// ședință PEP. Doar CITEȘTE planul. Jurnalul vechi (item.history) rămâne în date; de aici se arată doar mutările
+// cu mâna de după planul de bază.
+const _IST_ZI24 = ['Du', 'Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sb'];
+const _IST_LUNI24 = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
+function _istD24(iso) { return new Date(iso + 'T00:00:00'); }
+function _istZi24(iso) { const d = _istD24(iso); return _IST_ZI24[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1); }
+function _istN24(n) { return n === 1 ? '1 zi' : n + ' zile'; }
+// zilele de lucru ale unei activități dintr-un plan (fără weekend, zile libere, pauze), în ordine
+function _istZile24(p, y) {
+  const it = y.it, wd = _sqaItemWorkDays(p, it), wk = _sqaWorkedSet(it), ex = new Set(it.excludedDays || []), gap = _lpsGapAuto9(p, it), out = [];
+  const n = Math.max(1, Math.round((it.span || 1) * 7));
+  for (let i = 0; i < n; i++) {
+    const d = _lpsAddDays(y.s, i), iso = _pepFmtIso(d);
+    if (ex.has(iso) || gap.has(iso)) continue;
+    if ((_dowIsWork((d.getDay() + 6) % 7, wd) && !_lpsIsHol9(p, iso)) || (wk && wk.has(iso))) out.push(iso);
+  }
+  return out.length ? out : [_pepFmtIso(y.s)];
+}
+// ce s-a întâmplat cu o activitate din planul viu: evaluările pe zile, prima și ultima zi făcută, ce a rămas
+function _istStare24(p, y) {
+  const ops = [], toate = [];
+  Object.keys(y.it.daily || {}).sort().forEach(iso => _dayOps(y.it.daily[iso]).forEach(o => { if (!o) return; toate.push({ iso, o }); if (o.status) ops.push({ iso, o }); }));
+  const st = {};
+  ops.forEach(q => { if (!st[q.iso] || st[q.iso] === 'nd') st[q.iso] = q.o.status === 'done' ? (q.o.timing === 'ahead' ? 'av' : 'da') : 'nd'; });
+  const plan = _istZile24(p, y), facute = Object.keys(st).filter(k => st[k] !== 'nd').sort(), evaluate = Object.keys(st).sort();
+  const ultima = evaluate[evaluate.length - 1] || '', ramase = plan.filter(k => k > ultima);
+  return { ops, toate, st, plan, facute, ramase, r0: facute[0] || '', r1: facute[facute.length - 1] || '', terminata: !!facute.length && !ramase.length && st[ultima] !== 'nd' };
+}
+function _istDate24(p, key) {
+  const viu = (p.sqa.items || {})[key], pv = _cmpPlans(p).find(z => z.live);
+  if (!viu || !pv) return null;
+  const act = _cmpItems(p, pv.rev), x = act.find(y => y.id && y.id === viu._id) || act.find(y => y.key === key);
+  if (!x) return null;
+  const bz = mppPlanRev(p), itBz = bz && bz !== activeMppRev(p) ? _cmpItems(p, bz) : [], b = itBz.find(y => y.id && y.id === x.id) || null;
+  const s = _istStare24(p, x), wd = _sqaItemWorkDays(p, x.it), wk = _sqaWorkedSet(x.it), azi = _pepFmtIso(new Date());
+  const lucr = k => (_dowIsWork((_istD24(k).getDay() + 6) % 7, wd) && !_lpsIsHol9(p, k)) || !!(wk && wk.has(k));
+  const ex = new Set(x.it.excludedDays || []), gap = _lpsGapAuto9(p, x.it), pauza = k => !s.st[k] && lucr(k) && (ex.has(k) || gap.has(k));
+  const inceputa = !!s.r0, faraData = !s.ramase.length && !s.terminata && Object.keys(s.st).length > 0;
+  const r0 = s.r0 || s.ramase[0] || s.plan[0], r1 = s.ramase.length ? s.ramase[s.ramase.length - 1] : (s.r1 || s.plan[s.plan.length - 1]);
+  const zb = b ? _istZile24(p, b) : [], bs = zb[0] || '', be = zb[zb.length - 1] || '';
+  // pauzele care erau și în planul de bază: se văd pe bara lui și nu sunt o cauză de întârziere
+  const pzb = [], exB = new Set((b && b.it.excludedDays) || []), wdB = b ? _sqaItemWorkDays(p, b.it) : 5;
+  exB.forEach(k => { if (k > bs && k < be && _dowIsWork((_istD24(k).getDay() + 6) % 7, wdB) && !_lpsIsHol9(p, k)) pzb.push(k); });
+  const dif = (a, z) => _cmpWorkDaysBetween(_istD24(a), _istD24(z), wd);
+  const d = { p, x, b, bz, itBz, act, s, azi, lucr, pauza, inceputa, faraData, r0, r1, zb, pzb, bs, be, dS: b ? dif(bs, r0) : 0, dF: b ? dif(be, r1) : 0 };
+  // între prima și ultima zi reală: lucrate, pauză, neevaluate
+  d.u = { l: s.facute.length, pz: 0, ne: 0, tot: 0 };
+  if (inceputa) for (let q = _istD24(r0), g = 0; g++ < 4000 && _pepFmtIso(q) <= s.r1; q = _lpsAddDays(q, 1)) {
+    const k = _pepFmtIso(q);
+    if (!s.st[k] && !lucr(k)) continue;
+    d.u.tot++;
+    if (s.st[k]) continue;
+    if (pauza(k)) d.u.pz++; else d.u.ne++;
+  }
+  return d;
+}
+// desenul: planul de bază și realul pe aceleași zile, cu săgeți la Start și la Finish
+function _istDesen24(d) {
+  const { s, b, zb, pzb, bs, be, r0, r1 } = d, W = 576, X0 = 92, ROS = '#A32D2D', VER = '#3B6D11', DES = '#C0DD97';
+  const cap = [b ? bs : r0, r0, Object.keys(s.st).sort()[0] || r0].sort()[0], coada = [b ? be : r1, r1, s.r1 || r1].sort()[2], zile = [];
+  for (let q = _istD24(cap), g = 0; g++ < 4000 && _pepFmtIso(q) <= coada; q = _lpsAddDays(q, 1)) zile.push(_pepFmtIso(q));
+  const cs = Math.min(34, (W - X0) / zile.length), poz = new Map(zile.map((k, i) => [k, X0 + i * cs])), xa = k => poz.get(k), xz = k => poz.get(k) + cs;
+  const tx = (x, y, t, o) => `<text x="${x.toFixed(1)}" y="${y}" ${o}>${t}</text>`, lat = t => t.length * 6.6;
+  const YB = 88, YR = b ? 138 : 60, H = 22, jos = YR + (b ? 76 : 48), halo = 'style="paint-order:stroke" stroke="var(--surface2)" stroke-width="5"', bold = 'font-size="12.5" font-weight="700"';
+  let g = '';
+  // capul de tabel: lunile, zilele; la activitățile lungi scriu doar lunile și zilele de luni
+  const luni = []; zile.forEach(k => { const l = luni[luni.length - 1]; if (l && l.m === k.slice(0, 7)) l.n++; else luni.push({ m: k.slice(0, 7), k, n: 1 }); });
+  luni.forEach((l, i) => { const nume = _IST_LUNI24[+l.m.slice(5) - 1], loc = i === luni.length - 1 ? W - xa(l.k) : l.n * cs, t = lat(nume) + 6 <= loc ? nume : 30 <= loc ? nume.slice(0, 3) : ''; if (t) g += tx(xa(l.k) + 2, 12, t, 'font-size="12" font-weight="600" fill="var(--text)"'); });
+  zile.forEach(k => {
+    const z = _istD24(k).getDay(), w = z === 0 || z === 6, c = xa(k) + cs / 2;
+    if (w) g += `<rect x="${xa(k).toFixed(1)}" y="20" width="${cs.toFixed(1)}" height="${jos - 20}" fill="rgba(120,113,108,.11)"/>`;
+    if (cs >= 24) g += tx(c, 33, _IST_ZI24[z], `font-size="11" text-anchor="middle" fill="${w ? 'var(--text3)' : 'var(--text2)'}"`);
+    if (cs >= 14 || (z === 1 && cs >= 2.6)) g += tx(Math.min(c, W - 7), 46, String(_istD24(k).getDate()), `font-size="11" font-weight="600" text-anchor="middle" fill="${w ? 'var(--text3)' : 'var(--text)'}"`);
+  });
+  const are = new Set(), gol = cs < 8 ? .5 : 1, cel = (k, y, fond, cul, semn, extra) => `<rect x="${(xa(k) + gol).toFixed(1)}" y="${y}" width="${Math.max(1, cs - 2 * gol).toFixed(1)}" height="${H}" rx="${cs < 12 ? 1 : 3}" fill="${fond}" ${extra || ''}/>` + (semn && cs >= 12 ? tx(xa(k) + cs / 2, y + 15.5, semn, `font-size="${cs < 20 ? 11 : 13}" font-weight="700" text-anchor="middle" fill="${cul}"`) : '');
+  const punct = 'stroke="#A8A69C" stroke-dasharray="3 3"', plan = new Set(s.plan), incepe = [r0, s.plan[0], Object.keys(s.st).sort()[0] || r0].sort()[0];
+  const zReal = zile.map(k => {
+    const q = s.st[k], y = YR + 20;
+    if (q === 'nd') { are.add('nd'); return cel(k, y, '#C93B3B', '#fff', '✗'); }
+    if (q === 'av') { are.add('av'); return cel(k, y, '#185FA5', '#fff', '»'); }
+    if (q) { const t = b && k > be; are.add(t ? 'tz' : 'da'); return t ? cel(k, y, DES, '#27500A', '✓') : cel(k, y, '#3B8A2A', '#fff', '✓'); }
+    if (k > r1 || k < incepe || !d.lucr(k)) return '';
+    if (d.pauza(k)) { are.add('pz'); return cel(k, y, 'url(#istPauza24)', '#444441', '⊘'); }
+    if (!plan.has(k) && !(s.r0 && k > s.r0)) return '';
+    if (k >= d.azi && s.ramase.includes(k)) { are.add('ra'); return cel(k, y, 'var(--surface)', '', '', 'stroke="#B4B2A9"'); }
+    are.add('ne'); return cel(k, y, 'none', '', '', punct);
+  }).join('');
+  // o bară ca pe grid: fâșia de sus cu Start, durata și Finish; dedesubt, zilele
+  const bara = (y, k1, k2, fond, cul, nume, dur, celule) => {
+    const x1 = xa(k1) + gol, x2 = xz(k2) - gol, w = Math.max(2, x2 - x1), r = Math.min(5, w / 2);
+    let o = tx(0, y + 14, nume, 'font-size="13" fill="var(--text2)"') + celule + `<path d="M${x1.toFixed(1)} ${y + 19} v-${19 - r} a${r} ${r} 0 0 1 ${r} -${r} h${(w - 2 * r).toFixed(1)} a${r} ${r} 0 0 1 ${r} ${r} v${19 - r} z" fill="${fond}"/>`;
+    const langa = t => { const l = lat(t) + 10, dr = W - x2, st = x1 - X0; return dr >= l || dr >= st ? tx(dr >= l ? x2 + 8 : W - 2, y + 14, t, `${bold} fill="var(--text)" ${halo}${dr >= l ? '' : ' text-anchor="end"'}`) : tx(st >= l ? x1 - 8 : X0 + 2, y + 14, t, `${bold} fill="var(--text)" ${halo}${st >= l ? ' text-anchor="end"' : ''}`); };
+    if (w < 112) return o + langa((k1 === k2 ? _istZi24(k1) : _istZi24(k1) + ' – ' + _istZi24(k2)) + ' · ' + dur);
+    o += tx(x1 + 7, y + 14, _istZi24(k1), `${bold} fill="${cul}"`) + tx(x2 - 7, y + 14, _istZi24(k2), `${bold} fill="${cul}" text-anchor="end"`);
+    return o + (w > 118 + lat(dur) ? tx((x1 + x2) / 2, y + 14, dur, `font-size="12.5" fill="${cul}" text-anchor="middle"`) : langa(dur));
+  };
+  const sageata = (y, nume, la, pana, n, yb, real) => {
+    const c = n > 0 ? ROS : VER;
+    if (!n) return ['', tx(nume === 'Start' ? la + 2 : pana - 2, y + 5, '✓ ' + nume + (real ? ' la timp' : ' ca în planul de bază'), `font-size="13" font-weight="700" fill="${c}" ${halo}${(nume === 'Start' ? la + 180 > W : pana > X0 + 180) ? ' text-anchor="end"' : ''}`)];
+    const t = nume + (real ? '' : ' programat') + ': ' + (Math.abs(n) === 1 ? 'o zi' : Math.abs(n) + ' zile') + (n > 0 ? ' mai târziu' : ' mai devreme'), l = lat(t) + 22, st = Math.min(la, pana), dr = Math.max(la, pana), v = n > 0 ? -8 : 8;
+    const cx = Math.max(l / 2, Math.min(W - l / 2, dr - st > l + 30 ? (st + dr) / 2 : dr + l + 12 < W ? dr + 8 + l / 2 : st - 8 - l / 2)), lin = (x, y0) => `<line x1="${x.toFixed(1)}" y1="${y0}" x2="${x.toFixed(1)}" y2="${y}" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    return [lin(la, yb[0]) + lin(pana, yb[1]), `<line x1="${la.toFixed(1)}" y1="${y}" x2="${pana.toFixed(1)}" y2="${y}" stroke="${c}" stroke-width="2"/><path d="M${(pana + v).toFixed(1)} ${y - 5} L${pana.toFixed(1)} ${y} L${(pana + v).toFixed(1)} ${y + 5}" fill="none" stroke="${c}" stroke-width="2"/><rect x="${(cx - l / 2).toFixed(1)}" y="${y - 12}" width="${l.toFixed(1)}" height="24" rx="12" fill="${c}"/>` + tx(cx, y + 4.5, t, 'font-size="13" font-weight="700" fill="#fff" text-anchor="middle"')];
+  };
+  if (pzb.length) are.add('pz');
+  const dur = d.inceputa ? (d.u.l === 1 ? '1 zi lucrată' : d.u.l + ' zile lucrate') + (s.ramase.length ? ', mai ' + (s.ramase.length === 1 ? 'e 1' : 'sunt ' + s.ramase.length) : d.u.tot > d.u.l ? (d.u.l === 1 ? ', întinsă pe ' : ', întinse pe ') + d.u.tot : '') : _istN24(s.ramase.length || s.plan.length);
+  const sS = b && !(d.faraData && !d.inceputa) ? sageata(66, 'Start', xa(bs) + 1, xa(r0) + 1, d.dS, [YB + 2, YR + 2], d.inceputa) : ['', ''], sF = b && !d.faraData ? sageata(198, 'Finish', xz(be) - 1, xz(r1) - 1, d.dF, [YB + 42, YR + 42], s.terminata) : ['', ''];
+  const leg = [['da', '#3B8A2A', b ? 'făcut la timp' : 'făcut'], ['tz', DES, 'făcut după termen'], ['av', '#185FA5', 'făcut în avans'], ['nd', '#C93B3B', 'Not done'], ['pz', 'repeating-linear-gradient(45deg,#D3D1C7 0 2px,#A8A69C 2px 4px)', 'pauză'], ['ne', '', 'neevaluat'], ['ra', 'var(--surface)', 'rămas de făcut']].filter(q => are.has(q[0]));
+  return `<svg id="istDesen24" viewBox="0 0 ${W} ${jos}" width="100%" style="display:block;font-family:inherit" role="img" aria-label="Planul de bază și realul, pe zile"><defs><pattern id="istPauza24" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#D3D1C7"/><line x1="0" y1="0" x2="0" y2="6" stroke="#A8A69C" stroke-width="2"/></pattern></defs>${g}${sS[0]}${sF[0]}${b ? bara(YB, bs, be, '#6FA5DE', '#042C53', 'Plan de bază', _istN24(zb.length), zb.map(k => cel(k, YB + 20, '#85B7EB')).join('') + pzb.map(k => cel(k, YB + 20, 'url(#istPauza24)', '#444441', '⊘')).join('')) : ''}${bara(YR, r0, r1, d.inceputa ? '#2F7221' : '#5F5E5A', '#fff', d.inceputa ? 'Real' : 'Acum', dur, zReal)}${sS[1]}${sF[1]}</svg>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text2);margin-top:8px">${leg.map(([k, c, t]) => `<span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;box-sizing:border-box;${c ? 'background:' + c : ''};${k === 'ne' ? 'border:1px dashed #888780' : k === 'ra' ? 'border:1px solid #B4B2A9' : ''};margin-right:5px"></span>${t}</span>`).join('')}${b ? '<span style="margin-left:auto">în zile lucrătoare</span>' : ''}</div>`;
+}
+// motivele Not done, pe câte zile fiecare, cele mai dese întâi
+function _istMotive24(ops) {
+  const m = {};
+  ops.forEach(q => { const r = q.o.reason || 'Fără motiv scris'; (m[r] = m[r] || new Set()).add(q.iso); });
+  return Object.entries(m).sort((a, b) => b[1].size - a[1].size).map(([r, z]) => `<b>${_dupEsc(r)}</b> (${_istN24(z.size)} Not done)`);
+}
+// activitatea legată dinainte care a ținut-o pe loc: gata după termenul ei, în ziua de start din plan sau mai târziu, dar nu după startul real
+function _istDinainte24(d) {
+  const deps = ((d.x.it && d.p.sqa.deps) || []).filter(q => q.to === d.x.id), out = [];
+  deps.forEach(q => {
+    const y = d.act.find(z => z.id === q.from), yb = y && d.itBz.find(z => z.id === y.id), fel = q.kind || 'FS';
+    if (!yb || (fel !== 'FS' && fel !== 'SS')) return;
+    const s = _istStare24(d.p, y), zb = _istZile24(d.p, yb), ss = fel === 'SS', real = ss ? !!s.r0 : s.terminata;
+    if (d.inceputa && !real) return;
+    const z = real ? (ss ? s.r0 : s.r1) : (ss ? s.plan[0] : s.plan[s.plan.length - 1]), zp = ss ? zb[0] : zb[zb.length - 1];
+    if (!(z > zp && z <= d.r0 && (ss ? z > d.bs : z >= d.bs))) return;
+    out.push({ y, z, zp, ss, real, mot: [...new Set(s.ops.filter(o => o.o.status === 'notdone' && o.o.reason).map(o => o.o.reason))] });
+  });
+  return out.sort((a, b) => a.z < b.z ? 1 : -1)[0] || null;
+}
+function _istDeCe24(d) {
+  if (!d.b || (d.dS <= 0 && d.dF <= 0)) return '';
+  const { s, u } = d, nd = s.ops.filter(q => q.o.status === 'notdone'), start = _istMotive24(nd.filter(q => !d.inceputa || q.iso < d.r0)), fin = [];
+  const a = _istDinainte24(d);
+  if (a) {
+    const loc = _sqaAncLoc9(a.y.id), verb = a.real ? (a.ss ? 'începută' : 'gata') : (a.ss ? 'programată să înceapă' : 'programată gata');
+    start.push(`${d.inceputa ? 'a așteptat' : 'așteaptă'} <b>${_dupEsc(a.y.trade + (a.y.desc ? ' · ' + a.y.desc : ''))}</b>${loc && loc !== _sqaAncLoc9(d.x.id) ? ' (' + _dupEsc(loc) + ')' : ''}, ${verb} ${_istZi24(a.z)} în loc de ${_istZi24(a.zp)}${a.mot.length ? '. Motivul de acolo: <b>' + a.mot.map(_dupEsc).join(', ') + '</b>' : ''}`);
+  }
+  if (d.dS > 0) fin.push(d.inceputa ? 'a început mai târziu' : 'începe mai târziu');
+  if (d.inceputa) fin.push(..._istMotive24(nd.filter(q => q.iso > d.r0)));
+  const pz = u.pz - d.pzb.length;
+  if (pz > 0) fin.push(`<b>pauză</b> (${_istN24(pz)}${d.pzb.length ? ' în plus față de plan' : ''})`);
+  if (u.ne) fin.push(`<b>${_istN24(u.ne)} ${u.ne === 1 ? 'neevaluată' : 'neevaluate'}</b>`);
+  const tot = u.l + s.ramase.length;
+  if (tot > d.zb.length) fin.push(`<b>mai mult de lucru</b> (${_istN24(tot)} în loc de ${d.zb.length})`);
+  const rand = (id, t, l) => `<div id="${id}" style="display:flex;gap:12px;margin-top:6px"><span style="width:156px;flex-shrink:0;color:var(--text2)">${t}</span><span style="flex:1;min-width:0">${l.length ? l.map(q => `<div>${q}</div>`).join('') : '<span style="color:var(--text2)">cauza nu e notată</span>'}</span></div>`;
+  return `<div style="margin-top:10px;padding-top:6px;border-top:1px solid var(--border)">${d.dS > 0 && !(d.faraData && !d.inceputa) ? rand('istStart24', d.inceputa ? 'De ce a început târziu' : 'De ce începe târziu', start) : ''}${d.dF > 0 && !d.faraData ? rand('istFinish24', s.terminata ? 'De ce s-a terminat târziu' : 'De ce se termină târziu', fin) : ''}</div>`;
+}
+// unde a ajuns o zi Not done: făcută pe…, reprogramată pe…, fără dată notată, nereprogramată
+function _istUnde24(d, q) {
+  let iso = q.iso, o = q.o;
+  for (let g = 0; g < 40; g++) {
+    const c = d.s.toate.find(z => z.o.movedFrom === iso && z.iso !== iso);
+    if (!c) return { fel: o.resched ? 'fara' : o.dismissed ? 'renuntat' : 'nu' };
+    if (c.o.status === 'done') return { fel: 'da', iso: c.iso };
+    if (c.o.status !== 'notdone') return { fel: 'pr', iso: c.iso };
+    iso = c.iso; o = c.o;
+  }
+  return { fel: 'fara' };
+}
+function _istPep24(d) {
+  const { s, be, b } = d, E = _dupEsc, CU = { nd: ['#C93B3B', '#fff', '✗'], da: ['#3B8A2A', '#fff', '✓'], tz: ['#C0DD97', '#27500A', '✓'], av: ['#185FA5', '#fff', '»'], pr: ['var(--surface2)', 'var(--text)', '→'] };
+  const chip = (t, c, f) => `<span style="display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;color:${c};background:${f};white-space:nowrap">${t}</span>`;
+  const patr = (l, fel) => `<span style="display:inline-flex;flex-wrap:wrap;gap:4px;vertical-align:middle">${[...new Set(l)].sort().map(k => { const c = CU[fel === 'da' && b && k > be ? 'tz' : fel]; return `<span style="display:inline-flex;align-items:center;gap:5px;background:${c[0]};color:${c[1]};border-radius:5px;padding:3px 8px;font-size:12px;font-weight:600;white-space:nowrap">${c[2]} ${_istZi24(k)}</span>`; }).join('')}</span>`;
+  const sageata = (t, h) => `<div style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;color:var(--text2)"><span style="padding-top:2px"><i class="ti ti-corner-down-right"></i> ${t}</span>${h || ''}</div>`;
+  const peps = (d.p.pepList || []).filter(e => e && e.startIso && e.endIso).slice().sort((a, c) => a.startIso < c.startIso ? -1 : 1), grupe = new Map();
+  s.ops.forEach(q => {
+    let e = peps.find(z => q.iso >= z.startIso && q.iso <= z.endIso);
+    if (!e && q.o.timing === 'ahead') e = peps.filter(z => z.startIso <= q.iso).pop();   // făcută în avans, din zilele de după ultima perioadă
+    const k = e ? e.startIso + '|' + e.nr : q.iso + '|';
+    const g = e ? k : 'fara'; if (!grupe.has(g)) grupe.set(g, { e, ops: [] }); grupe.get(g).ops.push(q);
+  });
+  const ultima = s.ops.length ? s.ops[s.ops.length - 1] : null;
+  const rand = (st, dr) => `<div class="istPep24" style="display:flex;gap:16px;padding:12px 0;border-top:1px solid var(--border)"><div style="width:112px;flex-shrink:0">${st}</div><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">${dr}</div></div>`;
+  if (!s.ops.length) return rand('<b>Ședințe</b>', '<span style="color:var(--text2)">Nicio evaluare încă.</span>');
+  const ord = [...grupe.values()].sort((a, c) => (a.e ? a.e.startIso : '9') < (c.e ? c.e.startIso : '9') ? -1 : 1);
+  return ord.map(({ e, ops }) => {
+    const L = [], mot = {};
+    ops.filter(q => q.o.status === 'notdone').forEach(q => { const r = q.o.reason || ''; (mot[r] = mot[r] || []).push(q); });
+    Object.entries(mot).forEach(([r, l]) => {
+      const zl = [...new Set(l.map(q => q.iso))], u = l.map(q => _istUnde24(d, q)), da = u.filter(z => z.fel === 'da').map(z => z.iso), pr = u.filter(z => z.fel === 'pr').map(z => z.iso), fara = u.filter(z => z.fel === 'fara').length, nu = u.filter(z => z.fel === 'nu').length, ren = u.filter(z => z.fel === 'renuntat').length;
+      L.push(`<div>${chip(_istN24(zl.length) + ' Not done', '#A32D2D', '#FCEBEB')} <span style="margin-left:6px">${r ? 'Motiv: <b>' + E(r) + '</b>' : '<span style="color:var(--text2)">fără motiv scris</span>'}</span><div style="margin-top:6px">${patr(zl, 'nd')}</div>${da.length ? sageata('făcute pe', patr(da, 'da')) : ''}${pr.length ? sageata('reprogramate pe', patr(pr, 'pr')) : ''}${fara ? sageata(da.length || pr.length ? (fara === 1 ? 'pentru o zi' : 'pentru ' + fara + ' zile') + ', data nouă nu e notată' : 'reprogramate; ziua în care s-au făcut nu e notată') : ''}${nu ? sageata('<b style="color:#A32D2D">' + _istN24(nu) + ' de reprogramat</b>') : ''}${ren ? sageata(_istN24(ren) + ', fără reprogramare') : ''}</div>`);
     });
+    const dn = ops.filter(q => q.o.status === 'done' && q.o.timing !== 'ahead').map(q => q.iso), av = ops.filter(q => q.o.status === 'done' && q.o.timing === 'ahead').map(q => q.iso);
+    if (dn.length) L.push(`<div>${chip(_istN24(new Set(dn).size) + ' Done', '#3B6D11', '#EAF3DE')}<div style="margin-top:6px">${patr(dn, 'da')}</div></div>`);
+    if (av.length) L.push(`<div>${chip(_istN24(new Set(av).size) + ' Done în avans', '#0C447C', '#E6F1FB')}<div style="margin-top:6px">${patr(av, 'av')}</div></div>`);
+    if (s.terminata && ops.includes(ultima)) L.push(`<div style="color:#3B6D11;font-weight:600"><i class="ti ti-flag-check"></i> Terminată ${s.st[s.r1] === 'av' ? 'în avans' : _istZi24(s.r1)}</div>`);
+    const luna = k => _istZi24(k).slice(3);
+    return rand(e ? `<b>PEP ${E(String(e.nr))}</b><div style="font-size:12px;color:var(--text2)">${luna(e.startIso)} – ${luna(e.endIso)}</div>` : '<b>În afara ședințelor</b>', L.join(''));
+  }).join('');
+}
+// mutările cu mâna de după planul de bază, strânse pe zile (doar cele care au schimbat startul)
+function _istMutari24(d) {
+  const fin = ((d.bz || {}).planFinalizedAt || (d.bz || {}).createdAt || '').slice(0, 10), zn = {};
+  if (!d.b || !fin) return '';
+  (d.x.it.history || []).forEach(h => {
+    const m = h && h.t && /^Mutare manual/.test(h.text || '') && h.text.match(/start (\S+) → (\S+)/), z = h && h.t ? String(h.t).slice(0, 10) : '';
+    if (m && z > fin) { if (zn[z]) zn[z][1] = m[2]; else zn[z] = [m[1], m[2]]; }
   });
-  const stats = _pepPpcChip(allOps.map(x => ({ status: x.o.status || null, timing: x.o.timing })));
-  const ndReasons = {};
-  allOps.forEach(x => { if (x.o.status === 'notdone') { const r = x.o.reason || '(fără motiv)'; ndReasons[r] = (ndReasons[r] || 0) + 1; } });
-  const reasonChips = Object.entries(ndReasons).sort((a, b) => b[1] - a[1]).map(([r, n]) =>
-    `<span style="font-size:10.5px;padding:2px 8px;border-radius:10px;background:#FEE2E2;color:#991b1b;font-weight:600">${_dupEsc(r.length > 30 ? r.slice(0, 30) + '…' : r)} × ${n}</span>`).join(' ');
-  // cronologia: evaluări (data zilei) + evenimente din jurnal (timestamp) + excluderi curente
-  const events = [];
-  allOps.forEach(x => {
-    if (!x.o.status) return;
-    let html;
-    if (x.o.status === 'done') {
-      html = x.o.timing === 'ahead'
-        ? `<span style="color:#185FA5;font-weight:700"><i class="ti ti-player-track-next"></i> În avans</span> — ${_dupEsc(x.o.text || '(fără text)')}`
-        : `<span style="color:#16a34a;font-weight:700"><i class="ti ti-check"></i> Done</span> — ${_dupEsc(x.o.text || '(fără text)')}`;
-    } else {
-      html = `<span style="color:#dc2626;font-weight:700"><i class="ti ti-x"></i> Not Done</span> — ${_dupEsc(x.o.text || '(fără text)')} <span style="color:var(--text3)">· ${_dupEsc(x.o.reason || 'fără motiv')}${x.o.resched ? ' · 🔁 reprogramat' : ''}</span>`;
-    }
-    events.push({ d: x.iso, html });
-  });
-  (item.history || []).forEach(h => {
-    const icon = h.type === 'resched' ? 'ti-rotate-2' : h.type === 'move' ? 'ti-arrows-move' : h.type === 'exclude' ? 'ti-ban' : h.type === 'include' ? 'ti-rotate-rectangle' : 'ti-point';
-    events.push({ d: h.t.slice(0, 10), html: `<span style="color:#d97706;font-weight:700"><i class="ti ${icon}"></i> ${h.type === 'resched' ? 'Reprogramare' : h.type === 'move' ? 'Mutare' : h.type === 'exclude' ? 'Excludere' : h.type === 'include' ? 'Re-includere' : 'Eveniment'}</span> — ${_dupEsc(h.text)}` });
-  });
-  (item.excludedDays || []).forEach(iso => {
-    events.push({ d: iso, html: `<span style="color:var(--text3);font-weight:700"><i class="ti ti-ban"></i> Zi exclusă</span> <span style="color:var(--text3)">(gaură în activitate, nu intră în PPC)</span>` });
-  });
-  events.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
-  const evHtml = events.length ? events.map(e =>
-    `<div style="display:flex;gap:10px;padding:6px 0;border-bottom:.5px solid var(--border);font-size:12px;align-items:baseline">
-      <span style="flex-shrink:0;width:74px;font-weight:700;color:var(--text2);font-size:11px">${e.d.split('-').reverse().join('.')}</span>
-      <span style="flex:1;line-height:1.35">${e.html}</span>
-    </div>`).join('') : '<div style="padding:1rem;text-align:center;color:var(--text3);font-size:12px">Niciun eveniment încă — evaluările și modificările vor apărea aici.</div>';
-  const statRow = allOps.length ? `
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-      <span style="font-size:11px;padding:4px 10px;border:.5px solid var(--border);border-radius:8px;font-weight:800;color:${stats.col}">PPC ${stats.ppc}%</span>
-      <span style="font-size:11px;padding:4px 10px;border:.5px solid var(--border);border-radius:8px"><b>${stats.tot}</b> sarcini</span>
-      <span style="font-size:11px;padding:4px 10px;border:.5px solid var(--border);border-radius:8px;color:#16a34a"><b>${stats.done}</b> done${stats.ahead ? ' (⏩' + stats.ahead + ')' : ''}</span>
-      <span style="font-size:11px;padding:4px 10px;border:.5px solid var(--border);border-radius:8px;color:#dc2626"><b>${stats.nd}</b> not done</span>
-      <span style="font-size:11px;padding:4px 10px;border:.5px solid var(--border);border-radius:8px;color:var(--text3)"><b>${stats.ne}</b> neevaluate</span>
-    </div>
-    ${reasonChips ? '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px">' + reasonChips + '</div>' : ''}` : '';
+  const l = Object.entries(zn).filter(([, z]) => z[0] !== z[1]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  if (!l.length) return '';
+  return `<details id="istMutari24" ${l.length < 4 ? 'open' : ''} style="border-top:1px solid var(--border);padding-top:10px;color:var(--text2)"><summary style="cursor:pointer">Mutări cu mâna după planul de bază: <b style="color:var(--text)">${l.length}</b></summary>${l.map(([k, z]) => `<div style="padding:4px 0 0 18px">${_istZi24(k)}: startul mutat de pe ${_dupEsc(z[0])} pe ${_dupEsc(z[1])}</div>`).join('')}</details>`;
+}
+function mppOpenHistory(key) {
+  const p = state.currentProject, d = p && p.sqa ? _istDate24(p, key) : null;
+  if (!d) { if (p && p.sqa && (p.sqa.items || {})[key]) toast('Activitatea nu e în planul de execuție, deci nu are istoric.'); return; }
+  const x = d.x, col = ((p.trades || []).find(t => t.name === x.trade) || {}).color, loc = _sqaAncLoc9(x.id);
+  const nota = d.b ? '' : `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);color:var(--text2)">${d.bz && d.bz !== activeMppRev(p) ? 'Activitatea nu e în planul de bază, deci nu are cu ce fi comparată.' : 'Planul de bază nu e finalizat încă, deci nu are cu ce fi comparată.'}</div>`;
+  const vechi = document.getElementById('mppHistModal'); if (vechi) vechi.remove();
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-backdrop" id="mppHistModal" onclick="if(event.target===this)closeModal('mppHistModal')">
-      <div class="modal" style="max-width:620px;width:92vw;max-height:88vh;display:flex;flex-direction:column">
-        <div class="modal-header">
-          <div class="modal-title"><i class="ti ti-history"></i> Istoricul activității <span style="color:var(--text3);font-weight:400;font-size:12px">· ${dot}${_dupEsc((item.trade || '') + (item.desc ? ' · ' + item.desc : ''))}</span></div>
-          <button class="btn btn-sm" onclick="closeModal('mppHistModal')"><i class="ti ti-x"></i></button>
+      <div class="modal" style="max-width:640px;font-size:13px;line-height:1.5">
+        <div class="modal-header" style="align-items:flex-start">
+          <div><div class="modal-title"><i class="ti ti-history"></i> Istoricul activității</div>
+            <div style="color:var(--text2);margin-top:4px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${_dupEsc(col || '#888780')};margin-right:6px"></span>${_dupEsc(x.trade + (x.desc ? ' · ' + x.desc : ''))}${loc ? `<br><span style="margin-left:16px">${_dupEsc(loc)}</span>` : ''}</div></div>
+          <button class="btn btn-sm" title="Închide" onclick="closeModal('mppHistModal')"><i class="ti ti-x"></i></button>
         </div>
-        ${statRow}
-        <div style="overflow-y:auto;flex:1">${evHtml}</div>
+        <div style="background:var(--surface2);border-radius:8px;padding:12px 16px;margin-bottom:12px">${_istDesen24(d)}${_istDeCe24(d)}${nota}</div>
+        ${_istPep24(d)}${_istMutari24(d)}
       </div>
     </div>`);
 }
