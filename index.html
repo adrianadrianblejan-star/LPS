@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v918</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v919</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -7592,6 +7592,7 @@ function renderPEP() {
           <span style="font-size:12.5px;font-weight:700;color:var(--text2)">${_avCnt} sarcini marcate în avans</span>
         </div>`}
         <div style="margin-top:14px"><button class="btn btn-sm" onclick="pepAnOpen(${sel.idx})" style="font-weight:600"><i class="ti ti-zoom-in"></i> Extract — proiecție</button></div>
+        ${_pepAvansHTML19(p, _ppcAll)}
       </div>`;
     }
     else if (cur === 4) stepInner = pepTabVsaHTML(p, sel);
@@ -9849,6 +9850,35 @@ function _pepCloseUnevalHTML07(p, idx, list, stop, msList) {
       ${rows ? `<div style="padding:8px 12px;font-size:11px;color:var(--text3);border-bottom:.5px solid var(--border)">Evaluează aici, pe loc: <b>Done</b> sau <b>Not done</b> cu motivul. Rândul evaluat iese din listă.</div>
       <div id="pepClose07List" style="max-height:44vh;overflow-y:auto">${rows}</div>` : ''}
       ${last}
+    </div>`;
+}
+// v919 (Dan, 17.12): la 4.4, în ședința deschisă, sub cifre — ce s-a făcut în avans: activitatea, locul, ziua planificată.
+// Aceleași sarcini ca în cifra „Sarcini în avans"; doar se citește, corectarea rămâne pe grid.
+// Avansul se trece pe ultima zi a perioadei (v633); ziua planificată e păstrată pe sarcină, în origIso.
+function _pepAvansHTML19(p, list) {
+  const av = (list || []).filter(c => c && !c._preDone && c.status === 'done' && c.timing === 'ahead');
+  if (!av.length) return '';
+  const zile = ['D', 'L', 'Ma', 'Mi', 'J', 'V', 'S'];
+  const r = _pepWithMppData(p, () => av.map(c => {
+    const it = ((p.sqa || {}).items || {})[c.key], o = it ? _dayOps((it.daily || {})[c.iso])[c.oi] : null;
+    return { c, plan: (o && o.origIso) || c.iso };
+  })).sort((a, b) => a.plan < b.plan ? -1 : a.plan > b.plan ? 1 : 0);
+  const rows = r.map(({ c, plan }) => {
+    const q = plan.split('-').map(Number), d = new Date(q[0], q[1] - 1, q[2]);
+    const are = c.text && c.text !== '(fără text)', act = c.actDesc || c.activity || c.trade || '';
+    // meseria stă în față: „km 0+000 - 1+181” singur nu spune ce lucrare e
+    const sub = [c.trade && c.trade !== '(fără trade)' && c.trade !== act ? c.trade : '', are && c.text !== act ? act : '', c.sub || c.sector].filter(Boolean).join(' · ');
+    return `<div class="pepAvans19Row" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:.5px solid var(--border)">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${_dupEsc(c.activity || '')}">${_dupEsc(are ? c.text : act)}</div>
+          <div style="font-size:10.5px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_dupEsc(sub)}</div>
+        </div>
+        <span style="flex-shrink:0;font-size:11px;font-weight:700;color:var(--text2)">planificat ${zile[d.getDay()]} ${q[2]}.${String(q[1]).padStart(2, '0')}</span>
+      </div>`;
+  }).join('');
+  return `<div id="pepAvans19" style="text-align:left;margin-top:20px">
+      <div style="font-size:13px;font-weight:800;margin-bottom:8px">Făcute în avans</div>
+      <div style="border:.5px solid var(--border);border-radius:11px;overflow:hidden"><div id="pepAvans19List" style="max-height:44vh;overflow-y:auto">${rows}</div></div>
     </div>`;
 }
 function _pepCloseRedraw07() {
