@@ -1503,7 +1503,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v922</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v923</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -3529,7 +3529,7 @@ function renderTabTrades(el) {
                   </div>
                 </td>
                 <td><strong>${t.name}</strong></td>
-                <td style="color:var(--text2)">${t.resp||'—'}</td>
+                <td style="color:var(--text2)">${_dupEsc(_tradeResp23(p, t))||'—'}</td>
                 <td style="color:var(--text2)">${t.contractor||'—'}</td>
                 <td style="color:var(--text2)">${t.contact||'—'}</td>
                 <td><div class="flex gap-8">
@@ -3580,7 +3580,7 @@ function openAddTradeModal(idx) {
           <div class="field"><label>Contact</label><input type="text" id="tr_contact" value="${t?t.contact||'':''}" placeholder="Nume responsabil"></div>
         </div>
         <div class="field"><label>Responsabil <span style="font-weight:400;color:var(--text3)">(alege din listă sau scrie alt nume)</span></label>
-          <input type="text" id="tr_resp" list="trRespList" value="${t?(t.resp||'').replace(/"/g,'&quot;'):''}" placeholder="alege sau scrie" autocomplete="off">
+          <input type="text" id="tr_resp" list="trRespList" value="${_dupEsc(_tradeResp23(p, t))}" placeholder="alege sau scrie" autocomplete="off">
           <datalist id="trRespList">${(p.members||[]).map(m=>`<option value="${(m.name||'').replace(/"/g,'&quot;')}"></option>`).join('')}</datalist>
         </div>
         <div class="field">
@@ -3721,6 +3721,15 @@ function _lpsTradeRenameEverywhere17(p, oldName, newName) {
   [_sqaFilterTrades, _rmFilterTrades].forEach(f => { if (f && typeof f.has === 'function' && f.has(o17)) { f.delete(o17); f.add(n17); } });
   return acts;
 }
+// v923: cine răspunde de un trade se ține într-un singur loc, pe trade (fila 1.2); 1.4 arată aceeași evidență.
+// `member.trade` rămâne doar ca oglindă (primul trade al omului), pentru versiunile mai vechi ale aplicației.
+function _nume23(s) { return String(s || '').trim().toLowerCase(); }
+function _tradeResp23(p, t) { return t ? (String(t.resp || '').trim() || _tradeRespOf(p, t.name)) : ''; }
+function _respTrades23(p, name) { const n = _nume23(name); return n ? (p.trades || []).filter(t => _nume23(_tradeResp23(p, t)) === n) : []; }
+// înainte de o salvare: trade-ul gol la 1.2, dar scris la om în planurile vechi, trece pe trade
+function _respAduna23(p) { (p.trades || []).forEach(t => { const r = _tradeResp23(p, t); if (r) t.resp = r; }); }
+// după o salvare: oglinda de pe om urmează trade-urile
+function _respOglinda23(p) { (p.members || []).forEach(m => { const n = _nume23(m.name), t = n && (p.trades || []).find(x => _nume23(x.resp) === n); m.trade = t ? t.name : ''; }); }
 function saveTrade() {
   const name = document.getElementById('tr_name').value.trim();
   if (!name) { toast('Introduceți denumirea'); return; }
@@ -3730,20 +3739,21 @@ function saveTrade() {
   const colorNum = allColors.find(c => c.hex === selectedTradeColor)?.num || '?';
   const trade = { name, color: selectedTradeColor, colorNum, contractor: document.getElementById('tr_contractor').value, contact: document.getElementById('tr_contact').value, resp: ((document.getElementById('tr_resp')||{}).value||'').trim() };
   // v817: numele dinainte, ca redenumirea sa ajunga si pe activitati
+  _respAduna23(p);
   const old17 = editingTradeIdx !== null ? String((p.trades[editingTradeIdx] || {}).name || '').trim() : '';
   if (editingTradeIdx !== null) p.trades[editingTradeIdx] = trade;
   else p.trades.push(trade);
   let ren17 = -1;
   // daca alt trade poarta inca numele vechi (dubluri), activitatile raman pe el — nu se muta nimic
   if (old17 && old17 !== name && !p.trades.some(t => String((t && t.name) || '').trim() === old17)) ren17 = _lpsTradeRenameEverywhere17(p, old17, name);
-  // v424: corelare Trade → Responsabili — un nume nou scris aici apare automat în lista
-  // de Responsabili (cu trade-ul precompletat); un membru existent fără trade îl primește.
+  // v424: corelare Trade → Responsabili — un nume nou scris aici apare automat în lista de Responsabili
   if (trade.resp) {
     if (!p.members) p.members = [];
     const _ex = p.members.find(m => (m.name || '').trim().toLowerCase() === trade.resp.toLowerCase());
     if (!_ex) { p.members.push({ name: trade.resp, role: '', email: '', phone: '', trade: trade.name }); toast('„' + trade.resp + '" a fost adăugat automat la Responsabili'); }
-    else if (!(_ex.trade || '').trim()) _ex.trade = trade.name;
+    else trade.resp = _ex.name.trim();   // v923: scris cu alte litere mari/mici = același om
   }
+  _respOglinda23(p);
   saveProjects(); closeModal('addTradeModal');
   if (document.getElementById('tradePanelContent')) { renderTradePanel(); if (ren17 >= 0 && document.querySelector('.sqaCell')) renderSQA(); }
   else if (document.getElementById('setupTabContent')) renderTabTrades(document.getElementById('setupTabContent'));
@@ -3781,6 +3791,7 @@ function deleteTrade(i) {
   }
   if (!confirm('Șterge trade-ul?')) return;
   state.currentProject.trades.splice(i, 1);
+  _respAduna23(p18); _respOglinda23(p18);   // v923
   saveProjects();
   if (document.getElementById('tradePanelContent')) renderTradePanel();
   else if (document.getElementById('setupTabContent')) renderTabTrades(document.getElementById('setupTabContent'));
@@ -3803,18 +3814,18 @@ function renderTabMembers(el) {
       ${members.length===0 ? `<div class="empty-state"><i class="ti ti-users"></i><p>Niciun responsabil definit.</p></div>` : `
       <div class="table-wrap">
         <table>
-          <thead><tr><th style="width:40px">#</th><th style="width:44px"></th><th>Nume</th><th>Rol</th><th>Email</th><th>Telefon</th><th>Trade</th><th style="width:90px">Acțiuni</th></tr></thead>
+          <thead><tr><th style="width:40px">#</th><th style="width:44px"></th><th>Nume</th><th>Rol</th><th>Email</th><th>Telefon</th><th>Trade-uri</th><th style="width:90px">Acțiuni</th></tr></thead>
           <tbody>
             ${members.map((m,i) => {
-              const trade = (p.trades||[]).find(t => t.name===m.trade);
+              const ale = _respTrades23(p, m.name), trade = ale[0];   // v923: toate trade-urile lui, cele de la 1.2
               return `<tr>
                 <td style="color:var(--text3)">${i+1}</td>
                 <td><div style="width:32px;height:32px;border-radius:50%;background:${trade?trade.color+'33':'var(--accent-bg)'};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:${trade?trade.color:'var(--accent-text)'};">${m.name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()}</div></td>
-                <td><strong>${m.name}</strong></td>
+                <td><strong>${_dupEsc(m.name)}</strong></td>
                 <td style="color:var(--text2)">${m.role||'—'}</td>
                 <td style="color:var(--text2)">${m.email||'—'}</td>
                 <td style="color:var(--text2)">${m.phone||'—'}</td>
-                <td>${trade?`<span style="background:${trade.color}22;color:${trade.color};padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;">${trade.name}</span>`:'—'}</td>
+                <td>${ale.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px">${ale.map(t => `<span class="mbTr23" style="display:inline-flex;align-items:center;gap:4px;background:${t.color}22;color:var(--text);padding:2px 8px;border-radius:999px;font-size:12px"><span style="width:8px;height:8px;border-radius:999px;background:${t.color};border:1px solid var(--border2);flex-shrink:0"></span>${_dupEsc(t.name)}</span>`).join('')}</div>` : '—'}</td>
                 <td><div class="flex gap-8">
                   <button class="btn btn-sm" onclick="openEditMemberModal(${i})"><i class="ti ti-edit"></i></button>
                   <button class="btn btn-sm btn-danger" onclick="deleteMember(${i})"><i class="ti ti-trash"></i></button>
@@ -3829,24 +3840,29 @@ function renderTabMembers(el) {
 function openAddMemberModal(idx) {
   const p = state.currentProject;
   const m = idx !== undefined ? p.members[idx] : null;
-  const tradesOptions = _tradesByColorNum(p).map(t => `<option value="${_dupEsc(t.name)}" ${m&&m.trade===t.name?'selected':''}>${_dupEsc(_tradeOptLbl(t))}</option>`).join('');
+  // v923: toate trade-urile, cu bifă; ale lui întâi, apoi alfabetic
+  const ale = m ? _respTrades23(p, m.name) : [], rest = _tradesByColorNum(p);
+  const trRows = rest.filter(t => ale.includes(t)).concat(rest.filter(t => !ale.includes(t))).map(t => `
+            <label class="mbTrRow23" style="display:flex;align-items:center;gap:8px;padding:4px 8px;margin:0;font-size:13px;font-weight:400;color:var(--text);text-transform:none;letter-spacing:0;cursor:pointer">
+              <input type="checkbox" style="width:auto;margin:0;flex-shrink:0" data-i="${p.trades.indexOf(t)}" data-era="${ale.includes(t) ? 1 : 0}" ${ale.includes(t) ? 'checked' : ''} onchange="_mbTrNote23()">
+              <span style="width:12px;height:12px;border-radius:4px;background:${t.color};border:1px solid var(--border2);flex-shrink:0"></span>
+              <span style="flex:1;min-width:0">${_dupEsc(t.name)}</span>
+              <span class="mbTrNote23" style="font-size:12px;color:var(--text2);text-align:right;max-width:55%"></span>
+            </label>`).join('');
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-backdrop" id="memberModal">
       <div class="modal">
         <div class="modal-header"><div class="modal-title">${m?'Editează responsabil':'Responsabil nou'}</div><button class="btn btn-sm" onclick="closeModal('memberModal')"><i class="ti ti-x"></i></button></div>
         <div class="form-row form-group">
-          <div class="field"><label>Nume complet *</label><input type="text" id="mb_name" value="${_dupEsc(m ? m.name : '')}" placeholder="Ion Popescu"></div>
+          <div class="field"><label>Nume complet *</label><input type="text" id="mb_name" value="${_dupEsc(m ? m.name : '')}" placeholder="Ion Popescu" oninput="_mbTrNote23()"></div>
           <div class="field"><label>Rol</label><input type="text" id="mb_role" value="${m?m.role||'':''}" placeholder="Șef șantier, Inginer..."></div>
         </div>
         <div class="form-row form-group">
           <div class="field"><label>Email</label><input type="email" id="mb_email" value="${m?m.email||'':''}" placeholder="ion@firma.ro"></div>
           <div class="field"><label>Telefon</label><input type="tel" id="mb_phone" value="${m?m.phone||'':''}" placeholder="+40 7xx xxx xxx"></div>
         </div>
-        <div class="field"><label>Trade asociat</label>
-          <select id="mb_trade">
-            <option value="">— fără trade specific —</option>
-            ${tradesOptions}
-          </select>
+        <div class="field"><label>Trade-uri</label>
+          <div id="mb_trades" style="max-height:232px;overflow-y:auto;border:1px solid var(--border2);border-radius:var(--radius);padding:4px 0">${trRows || '<div style="padding:8px 12px;font-size:12px;color:var(--text2)">Niciun trade definit. Se adaugă la 1.2 Trades.</div>'}</div>
         </div>
         <input type="hidden" id="mb_idx" value="${idx!==undefined?idx:''}">
         <div class="modal-footer">
@@ -3855,7 +3871,19 @@ function openAddMemberModal(idx) {
         </div>
       </div>
     </div>`);
+  _mbTrNote23();
   setTimeout(() => document.getElementById('mb_name').focus(), 50);
+}
+// v923: lângă fiecare trade din fereastra omului: la cine e acum și ce se întâmplă la salvare
+function _mbTrNote23() {
+  const p = state.currentProject, cine = (document.getElementById('mb_name').value || '').trim() || 'persoana nouă';
+  document.querySelectorAll('#mb_trades input[data-i]').forEach(cb => {
+    const acum = _tradeResp23(p, p.trades[+cb.dataset.i]), era = cb.dataset.era === '1', n = cb.closest('label').querySelector('.mbTrNote23');
+    n.textContent = era ? (cb.checked ? '' : 'rămâne fără responsabil')
+      : cb.checked ? (acum ? 'acum la ' + acum + ': se mută la ' + cine : 'liber: trece la ' + cine)
+      : (acum ? 'acum la ' + acum : 'fără responsabil');
+    n.style.color = era !== cb.checked ? 'var(--warning)' : 'var(--text2)';
+  });
 }
 
 function openEditMemberModal(idx) { openAddMemberModal(idx); }
@@ -3886,6 +3914,7 @@ function importContactsFromTrades() {
     });
   });
   if (added === 0) { toast('Nimic de importat — contactele sunt deja în listă sau lipsesc'); return; }
+  _respAduna23(p); _respOglinda23(p);   // v923
   saveProjects();
   renderTabMembers(document.getElementById('setupTabContent'));
   toast(added + (added === 1 ? ' contact importat' : ' contacte importate') + ' din Trades');
@@ -3896,22 +3925,51 @@ function saveMember() {
   const p = state.currentProject;
   if (!p.members) p.members = [];
   const idxVal = document.getElementById('mb_idx').value;
-  const member = { name, role: document.getElementById('mb_role').value, email: document.getElementById('mb_email').value, phone: document.getElementById('mb_phone').value, trade: document.getElementById('mb_trade').value };
+  const member = { name, role: document.getElementById('mb_role').value, email: document.getElementById('mb_email').value, phone: document.getElementById('mb_phone').value, trade: '' };
+  // v923: trade-urile bifate și numele corectat ajung la 1.2
+  _respAduna23(p);
   if (idxVal !== '') p.members[parseInt(idxVal)] = member;
   else p.members.push(member);
-  // v424: corelare Responsabili → Trade — trade-ul ales aici completează automat câmpul
-  // „Responsabil" al trade-ului, dacă acela e gol (nu suprascrie un responsabil deja pus).
-  if (member.trade) {
-    const _t = (p.trades || []).find(tt => tt.name === member.trade);
-    if (_t && !(_t.resp || '').trim()) { _t.resp = member.name; toast('„' + member.name + '" a fost pus automat responsabil pe trade-ul „' + _t.name + '"'); }
-  }
+  const mutate = [];
+  document.querySelectorAll('#mb_trades input[data-i]').forEach(cb => {
+    const t = p.trades[+cb.dataset.i], era = cb.dataset.era === '1';
+    if (cb.checked) { if (!era && t.resp && _nume23(t.resp) !== _nume23(name)) mutate.push(t.name + ' (de la ' + t.resp + ')'); t.resp = name; }
+    else if (era) t.resp = '';
+  });
+  if (mutate.length) toast((mutate.length === 1 ? 'Trecut la ' : 'Trecute la ') + name + ': ' + mutate.join(', '), 5000);
+  _respOglinda23(p);
   saveProjects(); closeModal('memberModal');
   renderTabMembers(document.getElementById('setupTabContent'));
 }
 
+// v923: întrebarea spune câte trade-uri rămân fără responsabil
 function deleteMember(i) {
-  if (!confirm('Șterge responsabilul?')) return;
-  state.currentProject.members.splice(i, 1);
+  const p = state.currentProject, m = (p.members || [])[i];
+  if (!m) return;
+  const ale = _memberSingur23(p, i) ? _respTrades23(p, m.name) : [];
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal-backdrop" id="memberDelModal23">
+      <div class="modal" style="max-width:470px">
+        <div class="modal-header"><div class="modal-title">Ștergi responsabilul?</div><button class="btn btn-sm" onclick="closeModal('memberDelModal23')" title="Închide" aria-label="Închide"><i class="ti ti-x"></i></button></div>
+        <div style="padding:8px 4px;font-size:14px;line-height:1.5">
+          ${ale.length ? `<b>${_dupEsc(m.name)}</b> răspunde de ${ale.length === 1 ? 'un trade, care rămâne' : ale.length + (ale.length >= 20 ? ' de' : '') + ' trade-uri, care rămân'} fără responsabil: ${_dupEsc(ale.map(t => t.name).join(', '))}.` : `<b>${_dupEsc(m.name)}</b> nu răspunde de niciun trade.`}
+        </div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal('memberDelModal23')">Anulează</button>
+          <button class="btn btn-danger" onclick="_memberDelGo23(${i})"><i class="ti ti-trash"></i> Șterge</button>
+        </div>
+      </div>
+    </div>`);
+}
+// alt rând cu același nume la 1.4? atunci trade-urile rămân la el
+function _memberSingur23(p, i) { return !p.members.some((x, j) => j !== i && _nume23(x.name) === _nume23(p.members[i].name)); }
+function _memberDelGo23(i) {
+  const p = state.currentProject;
+  _respAduna23(p);
+  if (_memberSingur23(p, i)) _respTrades23(p, p.members[i].name).forEach(t => { t.resp = ''; });
+  p.members.splice(i, 1);
+  _respOglinda23(p);
+  closeModal('memberDelModal23');
   saveProjects();
   renderTabMembers(document.getElementById('setupTabContent'));
 }
@@ -29062,7 +29120,7 @@ function renderTradePanel() {
                 </div>
               </td>
               <td><strong>${t.name}</strong></td>
-              <td style="color:var(--text2)">${t.resp||'—'}</td>
+              <td style="color:var(--text2)">${_dupEsc(_tradeResp23(p, t))||'—'}</td>
               <td style="color:var(--text2)">${t.contractor||'—'}</td>
               <td style="color:var(--text2)">${t.contact||'—'}</td>
               <td><div style="display:flex;gap:6px">
