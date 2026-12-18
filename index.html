@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v926</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v927</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -2755,6 +2755,7 @@ function lpsDosRefresh20() {
   if (where === 'plan') _lpsDosMain20(st.kind);   // v822: ieșirea din ședință pe grafice schimbă dosarul (PEP → Dashboard) fără să redeseneze antetul
   _lpsLocSave22(where);
   const m = document.getElementById('mainContent'); if (m) m.classList.toggle('lps-dos-cmp', !!st.cmp);   // uneltele gridului se ascund cât e deschisă Comparația
+  if (typeof lpsLegBtn26 === 'function') lpsLegBtn26();   // v927: la 3.3 butonul apare și când Comparația s-a deschis din 3.1 înghețată
 }
 
 // ===== PROJECT SETUP =====
@@ -23421,6 +23422,10 @@ function _legDate26(p, toate) {
 }
 function lpsLegBtn26() {
   const b = document.getElementById('lpsLegBtn26'), p = state.currentProject; if (!b || !p) return;
+  // v927 (Dan, 18.12): la 3.1 butonul apare doar cât se poate modifica planul acolo (înainte de finalizare sau cu un MPP nou în lucru); pe baza înghețată, nu
+  const ro27 = activeModule === 'mpp' && _lpsZone === 'plan' && _lpsPlanFrozenNow() && !document.getElementById('mppBaseModal');
+  b.style.display = ro27 ? 'none' : '';
+  if (ro27) return;
   let n = 0; try { n = _legDate26(p, false).l.length; } catch (e) { _lpsErrPush({ msg: 'butonul Legături lipsă: ' + (e && e.message ? e.message : e), src: 'lpsLegBtn26', t: Date.now() }); }
   b.innerHTML = '<i class="ti ti-link-off"></i> <span class="t26">Legături lipsă</span> (' + n + ')';
   b.style.color = n ? '' : 'var(--text3)';
