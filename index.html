@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v927</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v928</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -15406,7 +15406,7 @@ function _lpsFrozenChrome() {
       <div style="flex:1;min-width:200px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
         <button class="btn btn-sm" onclick="lpsRevRenameOpen('mpp', '${plan.id}')" title="Redenumește această bază"><i class="ti ti-pencil"></i></button>
         <button class="btn btn-sm" onclick="mppDeleteRevConfirm('${plan.id}')" style="border-color:#FCA5A5;color:#DC2626" title="Șterge această bază (definitiv)"><i class="ti ti-trash"></i></button>
-        ${_lpsMppDraft(state.currentProject) ? `<button class="btn btn-sm" onclick="_mppPlanShowBase=false;initMPP()" style="background:#FFF7ED;border-color:#D97706;color:#B45309;font-weight:700" title="Revii la MPP-ul nou aflat în lucru"><i class="ti ti-pencil"></i> ← Înapoi la ciornă</button>` : `<button class="btn btn-sm" onclick="mppInitNewAsk()" style="border-color:#D97706;color:#B45309;font-weight:700" title="Începe un MPP nou (pe baza execuției sau de la zero) — îl dezvolți aici, apoi Finalizezi și execuția trece automat pe el"><i class="ti ti-route"></i> Inițiază MPP nou</button>`}
+        ${_lpsMppDraft(state.currentProject) ? `<button class="btn btn-sm" onclick="_mppPlanShowBase=false;initMPP();lpsDosRefresh20()" style="background:#FFF7ED;border-color:#D97706;color:#B45309;font-weight:700" title="Revii la MPP-ul nou aflat în lucru"><i class="ti ti-pencil"></i> ← Înapoi la ciornă</button>` : `<button class="btn btn-sm" onclick="mppInitNewAsk()" style="border-color:#D97706;color:#B45309;font-weight:700" title="Începe un MPP nou (pe baza execuției sau de la zero) — îl dezvolți aici, apoi Finalizezi și execuția trece automat pe el"><i class="ti ti-route"></i> Inițiază MPP nou</button>`}
       </div>
     </div>`);
   if (!document.getElementById('lpsFrozenCss')) document.head.insertAdjacentHTML('beforeend', '<style id="lpsFrozenCss"></style>');
@@ -15525,7 +15525,7 @@ function mppRevToolbarHTML() {
       ${(_lpsZone === 'plan' && active && active.replan)
         ? `<button class="btn btn-sm" onclick="mppReplanFinalizeAsk()" style="padding:3px 10px;white-space:nowrap;background:#15803d;border-color:#15803d;color:white;font-weight:800" title="Îngheață acest MPP ca bază (${_lpsNextBaseName(p)}) — execuția trece automat pe el"><i class="ti ti-flag-check"></i> Finalizează — ${_lpsNextBaseName(p)}</button>
            <button class="btn btn-sm" onclick="mppInitDiscardDraft('${active.id}')" style="padding:3px 9px;white-space:nowrap;border-color:#FCA5A5;color:#DC2626" title="Ștergi definitiv ciorna — bazele și execuția rămân neatinse"><i class="ti ti-trash"></i> Renunță la ciornă</button>
-           <button class="btn btn-sm" onclick="_mppPlanShowBase=true;initMPP()" style="padding:3px 9px;white-space:nowrap" title="Vezi bazele înghețate (doar vizualizare) — revii la ciornă din bannerul lor"><i class="ti ti-flag-check"></i> Vezi bazele ★</button>`
+           <button class="btn btn-sm" onclick="_mppPlanShowBase=true;initMPP();lpsDosRefresh20()" style="padding:3px 9px;white-space:nowrap" title="Vezi bazele înghețate (doar vizualizare) — revii la ciornă din bannerul lor"><i class="ti ti-flag-check"></i> Vezi bazele ★</button>`
         : ''}
       <div id="mppRevList" style="display:none"></div>
     </div>`;
@@ -17478,6 +17478,9 @@ function activeMppRev(p) {
 function initMPP() {
   const p = state.currentProject;
   ensureRevisions(p);
+  // v928: lacătul planului înghețat se scoate și aici, nu doar la schimbarea filei — „← Înapoi la ciornă" redesenează fără navigare
+  // și lăsa MPP-ul nou încuiat. Ramura care arată baza înghețată îl pune la loc (_lpsFrozenChrome).
+  document.body.classList.remove('lps-frozen');
   // v362: rutele pe zone. finP = planul e finalizat.
   const finP = !!mppPlanRev(p);
   // v568: MPP-PEP e MEREU pe executie — ciorna traieste doar in fereastra MPP (plan)
