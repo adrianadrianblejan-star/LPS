@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v929</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v930</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -15384,6 +15384,7 @@ function _lpsFrozenChrome() {
   const mc = document.getElementById('moduleContent');
   if (!mc || !_lpsPlanFrozenRev) return;
   const plan = _lpsPlanFrozenRev;
+  { const vechi30 = document.getElementById('lpsFrozenBanner'); if (vechi30) vechi30.remove(); }   // v930: se poate chema de mai multe ori, bannerul rămâne unul
   mc.insertAdjacentHTML('afterbegin', `
     <div id="lpsFrozenBanner" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px;padding:10px 14px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:11px">
       <div style="flex:1;min-width:260px;display:flex;align-items:center;gap:10px">
@@ -17974,11 +17975,11 @@ function renderSQA() {
         ${_sqaMode === 'mpp' ? mppRevToolbarHTML() : sqaRevToolbarHTML()}
         ${(() => {
           if (_sqaMode !== 'mpp') return '';
-          return `<button class="btn btn-sm" onclick="mppTogglePepWindows()" title="Ferestre PEP — arată/ascunde ferestrele ședinței curente: analiză (chihlimbar) + lookahead 4 săpt (albastru)"
+          return `<button class="btn btn-sm lpsFrozenOk" onclick="mppTogglePepWindows()" title="Ferestre PEP — arată/ascunde ferestrele ședinței curente: analiză (chihlimbar) + lookahead 4 săpt (albastru)"
             style="padding:3px 7px;${_mppShowPepWindows ? 'border-color:#185FA5;color:#185FA5;background:#EFF6FF' : 'opacity:.55'}"><i class="ti ti-layout-columns"></i></button>
-          <button class="btn btn-sm" onclick="mppCleanToggle9()" title="Ascunde/arată semnele de evaluare de pe bare (✓ ✗ ⏩ 🔁 + motivele). Doar afișare — evaluările rămân neatinse."
+          <button class="btn btn-sm lpsFrozenOk" onclick="mppCleanToggle9()" title="Ascunde/arată semnele de evaluare de pe bare (✓ ✗ ⏩ 🔁 + motivele). Doar afișare — evaluările rămân neatinse."
             style="padding:3px 10px;border-radius:20px;transition:all .18s ease;${_mppClean9 ? 'background:linear-gradient(135deg,#EFF6FC,#DCEBFA);border-color:#185FA5;color:#14497E;font-weight:700;box-shadow:0 1px 4px rgba(24,95,165,.18)' : 'opacity:.6'}"><i class="ti ti-eye-off"></i> Ascunde evaluările</button>
-          <button class="btn btn-sm" onclick="mppToggleStatusMode()" title="Status activități: GRI = finalizată curat · CHENAR ROȘU = afectată (restanță deschisă) · culoare normală = pe plan"
+          <button class="btn btn-sm lpsFrozenOk" onclick="mppToggleStatusMode()" title="Status activități: GRI = finalizată curat · CHENAR ROȘU = afectată (restanță deschisă) · culoare normală = pe plan"
             style="padding:3px 10px;border-radius:20px;transition:all .18s ease;${_mppStatusMode ? 'background:linear-gradient(135deg,#FEF2F2,#FEE2E2);border-color:#dc2626;color:#b91c1c;font-weight:700;box-shadow:0 1px 4px rgba(220,38,38,.18)' : 'opacity:.6'}"><i class="ti ti-traffic-lights"></i> Status activități</button>
           <button class="btn btn-sm lpsFrozenOk" onclick="mppReportOpen()" title="Raport pe perioadă — activități, echipe, utilaje, PPC"
             style="padding:3px 9px;border-color:#185FA5;color:#185FA5"><i class="ti ti-report-analytics" style="font-size:14px"></i> Raport</button>`;
@@ -17986,7 +17987,7 @@ function renderSQA() {
         <button class="btn btn-sm lpsFrozenOk" onclick="exportSQAPDF()" style="background:#E8F4FD;border-color:#185FA5;color:#185FA5;padding:3px 9px" title="Exportă întreg grid-ul ca PDF"><i class="ti ti-file-type-pdf" style="font-size:15px"></i> PDF</button>
         ${_sqaMode === 'mpp' ? `<button class="btn btn-sm lpsFrozenOk" onclick="pexOpen()" style="background:#EDFDF3;border-color:#16A34A;color:#166534;padding:3px 9px" title="Program de execuție — tabel cronologic pe categorii/sectoare, cu durate, start/finish și predecesori; export PDF sau Excel"><i class="ti ti-table-export" style="font-size:15px"></i> Program</button>` : ''}
         ${(_sqaMode === 'mpp' && !_lpsPlanFrozen) ? `<button class="btn btn-sm" onclick="lpsAlignLagsAsk()" style="padding:3px 9px;border-color:#185FA5;color:#185FA5" title="Rescrie lag-urile legăturilor pe pozițiile desenate acum — recalculul nu va mai mișca nimic pe desenul actual"><i class="ti ti-magnet" style="font-size:14px"></i> Aliniază legăturile</button>` : ''}
-        <button class="btn btn-sm" onclick="togglePresentMode()" style="padding:3px 8px" title="Prezentare — ecran complet pentru ședințe (Esc pentru ieșire)"><i class="ti ti-device-projector" style="font-size:15px"></i></button>
+        <button class="btn btn-sm lpsFrozenOk" onclick="togglePresentMode()" style="padding:3px 8px" title="Prezentare — ecran complet pentru ședințe (Esc pentru ieșire)"><i class="ti ti-device-projector" style="font-size:15px"></i></button>
         ${(_wkC02 && _wkC02.set.size) ? `<button class="lpsFrozenOk" id="wkAllBtn07" onclick="wkOpenAll07()" title="Desfă toate săptămânile strânse (${_wkC02.set.size})" style="display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 6px;border:1px solid #94A3B8;border-radius:6px;background:#CBD5E1;color:#334155;cursor:pointer;font-size:10px;font-weight:700;line-height:1;flex-shrink:0"><span style="font-size:10px">▶</span><span style="font-size:9px">${_wkC02.set.size}</span></button>` : ''}
       </div>
     </div>
@@ -18054,6 +18055,8 @@ function renderSQA() {
     </div>
   `;
   sqaAttach();
+  // v930: pe baza înghețată, redesenarea (butoanele de afișare de la 3.1) pune la loc bannerul bazei și lacătul
+  if (_lpsPlanFrozen && document.body.classList.contains('lps-frozen')) { try { _lpsFrozenChrome(); } catch (e30) {} }
   // v843 (Dan 7.12): locul gridului se pune pe loc, nu abia în pasul amânat — altfel ecranul apuca sa arate gridul proaspat, de la primul rand (parea eroare / refresh).
   // Zoomul ancorat si deschiderea filei MPP la Data de referinta isi pun locul lor mai jos, ca pana acum.
   if (!_sqaPendingAnchor && !_go38 && (_sl || _st)) {
