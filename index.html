@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v930</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v931</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -17986,7 +17986,9 @@ function renderSQA() {
         })()}
         <button class="btn btn-sm lpsFrozenOk" onclick="exportSQAPDF()" style="background:#E8F4FD;border-color:#185FA5;color:#185FA5;padding:3px 9px" title="Exportă întreg grid-ul ca PDF"><i class="ti ti-file-type-pdf" style="font-size:15px"></i> PDF</button>
         ${_sqaMode === 'mpp' ? `<button class="btn btn-sm lpsFrozenOk" onclick="pexOpen()" style="background:#EDFDF3;border-color:#16A34A;color:#166534;padding:3px 9px" title="Program de execuție — tabel cronologic pe categorii/sectoare, cu durate, start/finish și predecesori; export PDF sau Excel"><i class="ti ti-table-export" style="font-size:15px"></i> Program</button>` : ''}
-        ${(_sqaMode === 'mpp' && !_lpsPlanFrozen) ? `<button class="btn btn-sm" onclick="lpsAlignLagsAsk()" style="padding:3px 9px;border-color:#185FA5;color:#185FA5" title="Rescrie lag-urile legăturilor pe pozițiile desenate acum — recalculul nu va mai mișca nimic pe desenul actual"><i class="ti ti-magnet" style="font-size:14px"></i> Aliniază legăturile</button>` : ''}
+        ${(_sqaMode === 'mpp' && !_lpsPlanFrozen) ? (_lpsAliniazaBlocat31
+          ? `<span id="lpsAlignBlocat31" style="display:inline-flex;cursor:not-allowed" title="Blocat deocamdată — o apăsare schimbă decalajele legăturilor după desen și șterge rezerva dintre activități. Rămâne aici pentru mai târziu."><button class="btn btn-sm" disabled style="padding:3px 9px;border-color:#185FA5;color:#185FA5"><i class="ti ti-lock" style="font-size:14px"></i> Aliniază legăturile</button></span>`
+          : `<button class="btn btn-sm" onclick="lpsAlignLagsAsk()" style="padding:3px 9px;border-color:#185FA5;color:#185FA5" title="Rescrie lag-urile legăturilor pe pozițiile desenate acum — recalculul nu va mai mișca nimic pe desenul actual"><i class="ti ti-magnet" style="font-size:14px"></i> Aliniază legăturile</button>`) : ''}
         <button class="btn btn-sm lpsFrozenOk" onclick="togglePresentMode()" style="padding:3px 8px" title="Prezentare — ecran complet pentru ședințe (Esc pentru ieșire)"><i class="ti ti-device-projector" style="font-size:15px"></i></button>
         ${(_wkC02 && _wkC02.set.size) ? `<button class="lpsFrozenOk" id="wkAllBtn07" onclick="wkOpenAll07()" title="Desfă toate săptămânile strânse (${_wkC02.set.size})" style="display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 6px;border:1px solid #94A3B8;border-radius:6px;background:#CBD5E1;color:#334155;cursor:pointer;font-size:10px;font-weight:700;line-height:1;flex-shrink:0"><span style="font-size:10px">▶</span><span style="font-size:9px">${_wkC02.set.size}</span></button>` : ''}
       </div>
@@ -33332,7 +33334,11 @@ function _sqaLagMigrateV554(p) {
 // incat POZITIILE DESENATE acum devin exact regula. Dupa aliniere, recalculul nu mai
 // misca nimic pe desenul actual: golurile devin fixe (nu se mai comprima la recalcul),
 // iar modificarile viitoare propaga previzibil, doar prin lanturile atinse.
+// v931 (Dan, 19.12): „sa nu l scoti doar sa il blochezi, poate cand e aplicatia matura e nevoie de el" — butonul rămâne pe ecran, blocat.
+// Deblocarea: `false` aici. De ce e blocat: scrie rezerva dintre activități ca decalaj obligatoriu (vezi STATUS_v931).
+const _lpsAliniazaBlocat31 = true;
 function lpsAlignLagsAsk() {
+  if (_lpsAliniazaBlocat31) { toast('„Aliniază legăturile” e blocat deocamdată'); return; }
   const old = document.getElementById('lpsAlignModal'); if (old) old.remove();
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-backdrop" id="lpsAlignModal">
@@ -33359,6 +33365,7 @@ function lpsAlignLagsAsk() {
 }
 function lpsAlignLagsGo() {
   closeModal('lpsAlignModal');
+  if (_lpsAliniazaBlocat31) return;
   const p = state.currentProject;
   if (!p || !p.sqa) return;
   delete p.sqa._lagConv554;
