@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v928</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v929</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -4414,6 +4414,9 @@ function _lpsDdScroll38() {
 }
 function goMppPlan() { _lpsZoneReq = 'plan'; _mppPlanShowBase = false; goToPlanning('mpp'); }
 function goMppExec() { _lpsZoneReq = 'exec'; goToPlanning('mpp'); }
+// v929: cu un MPP nou în lucru, „Vezi bazele ★" / „← Înapoi la ciornă" redesenează toată pagina (ca o schimbare de filă),
+// ca rândul de sus să arate doar ce se poate folosi pe planul de pe ecran (la baze: fără „Editare", „Filtre" și liniile de legături).
+function mppPlanBaseShow29(on) { _mppPlanShowBase = !!on; _lpsZoneReq = 'plan'; goToPlanning('mpp'); }
 function goToPlanning(module) {
   const _secReq22 = _lpsPepSecReq22; _lpsPepSecReq22 = null;   // v822: cererea „Indicatori PEP” e de unică folosință
   _cmpClose21(true);   // v821: Comparația (fila 3.3) stă sub antet; orice plecare din ea o închide
@@ -15406,7 +15409,7 @@ function _lpsFrozenChrome() {
       <div style="flex:1;min-width:200px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
         <button class="btn btn-sm" onclick="lpsRevRenameOpen('mpp', '${plan.id}')" title="Redenumește această bază"><i class="ti ti-pencil"></i></button>
         <button class="btn btn-sm" onclick="mppDeleteRevConfirm('${plan.id}')" style="border-color:#FCA5A5;color:#DC2626" title="Șterge această bază (definitiv)"><i class="ti ti-trash"></i></button>
-        ${_lpsMppDraft(state.currentProject) ? `<button class="btn btn-sm" onclick="_mppPlanShowBase=false;initMPP();lpsDosRefresh20()" style="background:#FFF7ED;border-color:#D97706;color:#B45309;font-weight:700" title="Revii la MPP-ul nou aflat în lucru"><i class="ti ti-pencil"></i> ← Înapoi la ciornă</button>` : `<button class="btn btn-sm" onclick="mppInitNewAsk()" style="border-color:#D97706;color:#B45309;font-weight:700" title="Începe un MPP nou (pe baza execuției sau de la zero) — îl dezvolți aici, apoi Finalizezi și execuția trece automat pe el"><i class="ti ti-route"></i> Inițiază MPP nou</button>`}
+        ${_lpsMppDraft(state.currentProject) ? `<button class="btn btn-sm" onclick="mppPlanBaseShow29(false)" style="background:#FFF7ED;border-color:#D97706;color:#B45309;font-weight:700" title="Revii la MPP-ul nou aflat în lucru"><i class="ti ti-pencil"></i> ← Înapoi la ciornă</button>` : `<button class="btn btn-sm" onclick="mppInitNewAsk()" style="border-color:#D97706;color:#B45309;font-weight:700" title="Începe un MPP nou (pe baza execuției sau de la zero) — îl dezvolți aici, apoi Finalizezi și execuția trece automat pe el"><i class="ti ti-route"></i> Inițiază MPP nou</button>`}
       </div>
     </div>`);
   if (!document.getElementById('lpsFrozenCss')) document.head.insertAdjacentHTML('beforeend', '<style id="lpsFrozenCss"></style>');
@@ -15517,15 +15520,15 @@ function mppRevToolbarHTML() {
   const draft9 = _lpsMppDraft(p);
   return `
     <div style="position:relative;display:flex;align-items:center;gap:4px">
-      ${(active && active.replan) ? `<span title="MPP nou în lucru — aici gândești planul, liber (fără Data de referință). Execuția și ședințele rămân pe gridul LIVE." style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;background:linear-gradient(135deg,#D97706,#B45309);color:white;border-radius:8px;font-size:11.5px;font-weight:800;letter-spacing:.4px;white-space:nowrap;box-shadow:0 1px 4px rgba(180,83,9,.35)"><i class="ti ti-pencil" style="font-size:13px"></i> MPP NOU · ÎN LUCRU${active._fromZero ? ' (de la zero)' : ''}</span>` : ''}
+      ${(active && active.replan && !_lpsPlanFrozen) ? `<span title="MPP nou în lucru — aici gândești planul, liber (fără Data de referință). Execuția și ședințele rămân pe gridul LIVE." style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;background:linear-gradient(135deg,#D97706,#B45309);color:white;border-radius:8px;font-size:11.5px;font-weight:800;letter-spacing:.4px;white-space:nowrap;box-shadow:0 1px 4px rgba(180,83,9,.35)"><i class="ti ti-pencil" style="font-size:13px"></i> MPP NOU · ÎN LUCRU${active._fromZero ? ' (de la zero)' : ''}</span>` : ''}
       ${(() => { const _pl = mppPlanRev(p);
         return _pl
           ? ''   // v921: fără pastila „MPP-LIVE · EXECUȚIA" și butonul verde „MPP n · dată" (repetau filele 3.2 și 3.3)
           : `<button class="btn btn-sm" onclick="mppFinalizeAsk()" title="Planul devine baza înghețată MPP 0; tu lucrezi mai departe pe execuție" style="padding:3px 10px;white-space:nowrap;background:#15803d;border-color:#15803d;color:white;font-weight:800"><i class="ti ti-flag-check"></i> Finalizează planul</button>`; })()}
-      ${(_lpsZone === 'plan' && active && active.replan)
+      ${(_lpsZone === 'plan' && active && active.replan && !_lpsPlanFrozen)   // v929: cu baza înghețată pe ecran, butoanele planului nou nu se mai desenează
         ? `<button class="btn btn-sm" onclick="mppReplanFinalizeAsk()" style="padding:3px 10px;white-space:nowrap;background:#15803d;border-color:#15803d;color:white;font-weight:800" title="Îngheață acest MPP ca bază (${_lpsNextBaseName(p)}) — execuția trece automat pe el"><i class="ti ti-flag-check"></i> Finalizează — ${_lpsNextBaseName(p)}</button>
            <button class="btn btn-sm" onclick="mppInitDiscardDraft('${active.id}')" style="padding:3px 9px;white-space:nowrap;border-color:#FCA5A5;color:#DC2626" title="Ștergi definitiv ciorna — bazele și execuția rămân neatinse"><i class="ti ti-trash"></i> Renunță la ciornă</button>
-           <button class="btn btn-sm" onclick="_mppPlanShowBase=true;initMPP();lpsDosRefresh20()" style="padding:3px 9px;white-space:nowrap" title="Vezi bazele înghețate (doar vizualizare) — revii la ciornă din bannerul lor"><i class="ti ti-flag-check"></i> Vezi bazele ★</button>`
+           <button class="btn btn-sm" onclick="mppPlanBaseShow29(true)" style="padding:3px 9px;white-space:nowrap" title="Vezi bazele înghețate (doar vizualizare) — revii la ciornă din bannerul lor"><i class="ti ti-flag-check"></i> Vezi bazele ★</button>`
         : ''}
       <div id="mppRevList" style="display:none"></div>
     </div>`;
