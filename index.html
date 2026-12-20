@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v934</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v935</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -12974,13 +12974,14 @@ function _mppStFel34(P, d) {
   }
   return o;
 }
-let _mppStPer34 = 'pep';   // perioada aleasă în panou: 'pep' (ultimul PEP închis) · 'luna' (PEP-urile închise în ultimele 30 de zile) · 'tot'
+let _mppStPer34 = 'pep';   // perioada aleasă în panou: 'pep' (ultimul PEP închis) · 'luna' (PEP-urile închise care încap întregi în ultimele 30 de zile) · 'tot'
 function mppStPer34(v) { _mppStPer34 = v; renderSQA(); }
 // cifrele panoului pentru o perioadă; toate perioadele se opresc la T, iar „neterminate” e același număr la oricare
 function _mppStNum34(S, per) {
   const P = S.P, T = P.T, zi = z => (+z.slice(8)) + '.' + z.slice(5, 7);
   let lot = [P.ult];
-  if (per === 'luna') { const lim = _pepFmtIso(_lpsAddDays(new Date(T + 'T00:00:00'), -30)); lot = P.inchise.filter(e => e.b >= lim); }
+  // v935 (Dan, 20.12: „îmi arată ultima lună mult mai lung decât ar fi trebuit"): PEP-ul care doar se termină în cele 30 de zile, dar a început înainte, nu mai intră
+  if (per === 'luna') { const lim = _pepFmtIso(_lpsAddDays(new Date(T + 'T00:00:00'), -30)); lot = P.inchise.filter(e => e === P.ult || (e.a >= lim && e.b <= T)); }
   else if (per === 'tot') lot = P.inchise;
   const a = per === 'tot' ? '' : lot[0].a, nrs = lot.length > 1 ? 'PEP ' + lot[0].nr + '–' + lot[lot.length - 1].nr : 'PEP ' + lot[0].nr;
   const t = S.L.filter(x => x.gata && x.fin >= a && x.fin <= T), nt = S.L.filter(x => x.cat === 'neterm'), rosii = t.filter(x => x.cat === 'tarziu').concat(nt), c = (l, k, v) => l.filter(x => x[k] === v).length;
@@ -13053,6 +13054,7 @@ function _mppStatusRow32(p) {
     </div>`;
 }
 // v934 (Dan, 20.12): panoul „Status activități” — chenar, trei rânduri, deasupra barei de butoane, la vedere cât e Status aprins.
+//   v935: rândurile strânse (panoul are ~89 px în loc de 158), fără liniile dintre ele — „sunt prea late și ocupă mult spațiu din ecran”.
 //   1: perioada + finalul proiectului (același la orice perioadă) · 2: terminate la timp / în avans / cu întârziere + neterminate ·
 //   3: de ce au întârziat cele cu roșu (au pornit târziu / au durat mai mult) + „Top întârzieri”. Listele plăcuțelor vin în versiunea următoare.
 function _mppStatusPanou34(S) {
@@ -13062,29 +13064,29 @@ function _mppStatusPanou34(S) {
   let s9 = null; try { s9 = _cmpSoc32('sum'); } catch (e) { s9 = null; }
   if (s9 && s9.re) { const d = s9.re, dF = s9.dF || 0;
     fin = `<span id="mppStatusFin32">Final proiect: <b>${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}</b> · <b style="color:${dF > 0 ? '#b91c1c' : '#15803d'}">${dF > 0 ? dF + ' z.l. mai târziu' : dF < 0 ? (-dF) + ' z.l. mai devreme' : 'la timp'}</b></span>`; }
-  const seg = (v, t, tt) => { const ales = _mppStPer34 === v; return `<button class="btn btn-sm lpsFrozenOk" id="mppStPer34_${v}" onclick="mppStPer34('${v}')" title="${tt}" aria-pressed="${ales}" style="padding:3px 12px;border-radius:16px;font-size:13px;font-weight:${ales ? '700;background:#1f2937;color:#fff;border:1.5px solid #1f2937' : '400;background:var(--surface);color:var(--text);border:1.5px solid var(--border2)'}">${t}</button>`; };
-  const cifra = (id, n, t, cul, tt) => `<span id="mppStN34_${id}" title="${tt}" style="flex:1;min-width:0;display:inline-flex;align-items:baseline;gap:8px;background:var(--surface2);border-radius:8px;padding:5px 14px"><b style="font-size:18px;font-weight:700${cul && n ? ';color:' + cul : ''}">${n}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span></span>`;
-  const lat = 'width:clamp(190px,17.5vw,262px);height:42px;display:inline-flex;align-items:center;gap:10px;padding:0 12px 0 6px;border:1px solid var(--border2);border-radius:11px;background:var(--surface);color:var(--text);font-weight:400;font-size:13.5px;box-shadow:0 1px 3px rgba(0,0,0,.09);box-sizing:border-box';
-  const ico = (i, gol) => `<span style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:${gol ? 'var(--surface2)' : '#FEE2E2'}"><i class="ti ti-${i}" style="font-size:18px;color:${gol ? 'var(--text3)' : '#b91c1c'}"></i></span>`;
-  const plac = (id, n, t, i, tt) => { const gol = !n; return `<span id="mppStC34_${id}" title="${tt}" style="${lat}${gol ? ';opacity:.55' : ''}">${ico(i, gol)}<b style="font-size:19px;font-weight:700;line-height:1;color:${gol ? 'var(--text3)' : '#b91c1c'}">${n}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span></span>`; };
+  const seg = (v, t, tt) => { const ales = _mppStPer34 === v; return `<button class="btn btn-sm lpsFrozenOk" id="mppStPer34_${v}" onclick="mppStPer34('${v}')" title="${tt}" aria-pressed="${ales}" style="height:22px;min-height:0;padding:0 10px;border-radius:16px;font-size:12.5px;font-weight:${ales ? '700;background:#1f2937;color:#fff;border:1.5px solid #1f2937' : '400;background:var(--surface);color:var(--text);border:1.5px solid var(--border2)'}">${t}</button>`; };
+  const cifra = (id, n, t, cul, tt) => `<span id="mppStN34_${id}" title="${tt}" style="flex:1;min-width:0;display:inline-flex;align-items:baseline;gap:8px;background:var(--surface2);border-radius:8px;padding:1px 12px"><b style="font-size:15px;font-weight:700${cul && n ? ';color:' + cul : ''}">${n}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span></span>`;
+  const lat = 'width:clamp(190px,17.5vw,262px);height:26px;min-height:0;display:inline-flex;align-items:center;gap:10px;padding:0 10px 0 4px;border:1px solid var(--border2);border-radius:9px;background:var(--surface);color:var(--text);font-weight:400;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.09);box-sizing:border-box';
+  const ico = (i, gol) => `<span style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:${gol ? 'var(--surface2)' : '#FEE2E2'}"><i class="ti ti-${i}" style="font-size:14px;color:${gol ? 'var(--text3)' : '#b91c1c'}"></i></span>`;
+  const plac = (id, n, t, i, tt) => { const gol = !n; return `<span id="mppStC34_${id}" title="${tt}" style="${lat}${gol ? ';opacity:.55' : ''}">${ico(i, gol)}<b style="font-size:15px;font-weight:700;line-height:1;color:${gol ? 'var(--text3)' : '#b91c1c'}">${n}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span></span>`; };
   const note = [];
   if (N.inainte) note.push(`<span id="mppStInainte34" title="Planul de bază le cerea terminate înaintea primului PEP și nu le-a evaluat nimeni — nu intră la „neterminate”"><b style="color:var(--text2)">${N.inainte}</b> dinaintea primului PEP, ${N.inainte === 1 ? 'neevaluată' : 'neevaluate'}</span>`);
   if (N.neev) note.push(`<span id="mppStNeev34" title="Cerute de planul de bază, negata și cu zile trecute pe care nu le-a evaluat nimeni">${N.neev} cu zile neevaluate</span>`);
-  return `<div id="mppStatusRow32" data-per="${_mppStPer34}" style="margin:0 0 8px;padding:8px 14px;background:var(--surface);border:1.5px solid #8FA3B8;border-radius:10px;font-size:13px;color:var(--text)">
+  return `<div id="mppStatusRow32" data-per="${_mppStPer34}" style="margin:0 0 8px;padding:4px 12px;background:var(--surface);border:1.5px solid #8FA3B8;border-radius:10px;font-size:13px;color:var(--text)">
       <div style="display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap">
         <b style="color:#b91c1c"><i class="ti ti-traffic-lights"></i> Status activități</b>
-        <span style="display:inline-flex;gap:6px">${seg('pep', 'Ultimul PEP', 'Ultima ședință PEP închisă')}${seg('luna', 'Ultima lună', 'PEP-urile întregi închise în ultimele 30 de zile')}${seg('tot', 'Tot proiectul', 'Toate PEP-urile închise până acum')}</span>
+        <span style="display:inline-flex;gap:6px">${seg('pep', 'Ultimul PEP', 'Ultima ședință PEP închisă')}${seg('luna', 'Ultima lună', 'PEP-urile închise care încap întregi în ultimele 30 de zile')}${seg('tot', 'Tot proiectul', 'Toate PEP-urile închise până acum')}</span>
         <span id="mppStPerNume34" style="${gri}">${N.nume}</span>
         <span style="margin-left:auto">${fin}</span>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px 0;border-top:1px solid var(--border2);border-bottom:1px solid var(--border2)">
+      <div style="display:flex;align-items:center;gap:8px;margin:3px 0">
         ${cifra('laTimp', N.laTimp, N.laTimp === 1 ? 'terminată la timp' : 'terminate la timp', '', 'Terminate în perioadă, în PEP-ul în care le cerea planul de bază')}
         ${cifra('avans', N.avans, N.avans === 1 ? 'terminată în avans' : 'terminate în avans', '#15803d', 'Terminate în perioadă, într-un PEP mai devreme decât cel cerut de planul de bază')}
         ${cifra('tarziu', N.tarziu, N.tarziu === 1 ? 'terminată cu întârziere' : 'terminate cu întârziere', '#b91c1c', 'Terminate în perioadă, într-un PEP mai târziu decât cel cerut de planul de bază')}
         ${cifra('neterm', N.neterm, N.neterm === 1 ? 'neterminată' : 'neterminate', '#b91c1c', 'Cerute de planul de bază până la sfârșitul perioadei și încă negata')}
         ${N.noi ? `<span id="mppStNoi34" title="Terminate în perioadă, dar nu sunt în planul de bază" style="${gri};white-space:nowrap">+ ${N.noi} ${N.noi === 1 ? 'nouă terminată' : 'noi terminate'}</span>` : ''}
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:2px 22px 2px 0">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:0 22px 0 0">
         <span style="${gri}">De ce au întârziat</span>
         <span style="display:inline-flex;gap:12px">
           ${plac('pornit', N.pornit, N.pornit === 1 ? 'a pornit târziu' : 'au pornit târziu', 'clock-play', 'Împinse de ce era înaintea lor; durata lor de lucru e cea din planul de bază')}
