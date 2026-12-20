@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v932</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v933</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -9281,6 +9281,31 @@ function _istDate24(p, key, viu32) {   // v932: viu32 = activitatea vie dată di
   if (inceputa) for (let q = _istD24(r0), g = 0; g++ < 4000 && _pepFmtIso(q) <= r1; q = _lpsAddDays(q, 1)) if (pauza(_pepFmtIso(q))) d.u.pz++;
   return d;
 }
+// v933 (Dan, 20.12): durata, scoasă la vedere în trei căsuțe deasupra desenului — inițială de lucru (planul de bază) ·
+// efectivă de lucru (zilele lucrate; la neterminate și cele rămase de făcut) · întinsă pe (de la prima la ultima zi,
+// cu câte zile fără lucru și de ce fel). Aceleași cifre ca pe barele desenului; nicio socoteală nouă. Doar cu pereche în bază.
+function _istDurata33(d) {
+  if (!d.b || !d.zb.length || !d.r0 || !d.r1) return '';
+  const s = d.s, gata = !!s.terminata, baza = d.zb.length, lucrate = d.u.l, ram = new Set(s.ramase), ramase = ram.size, munca = lucrate + ramase;
+  // fiecare zi dintre prima și ultima intră într-un singur fel: lucrată, rămasă de făcut, Not done, pauză sau neevaluată
+  let intins = 0, nd = 0, pz = 0, ne = 0;
+  for (let q = _istD24(d.r0), g = 0; g++ < 4000 && _pepFmtIso(q) <= d.r1; q = _lpsAddDays(q, 1)) {
+    const k = _pepFmtIso(q);
+    if (!s.st[k] && !ram.has(k) && !d.lucr(k)) continue;
+    intins++;
+    if (s.st[k] === 'nd') nd++; else if (!s.st[k] && !ram.has(k)) { if (d.pauza(k)) pz++; else ne++; }
+  }
+  const parti = [];
+  if (nd) parti.push(_istN24(nd) + ' Not done');
+  if (pz) parti.push(_istN24(pz) + ' pauză');
+  if (ne) parti.push(ne === 1 ? '1 zi neevaluată' : ne + ' zile neevaluate');
+  const cel = (id, et, val, sub, cul) => `<div id="${id}" style="flex:1;min-width:0;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px"><div style="font-size:12px;color:var(--text2)">${et}</div><div style="font-size:15px;font-weight:700;color:${cul || 'var(--text)'}">${val}</div><div style="font-size:12px;color:var(--text2)">${sub}</div></div>`;
+  return `<div id="istDurata33" style="display:flex;gap:8px;margin-bottom:14px">`
+    + cel('istDurBaza33', 'Durata inițială de lucru', _istN24(baza), 'în planul de bază')
+    + cel('istDurMunca33', 'Durata efectivă de lucru', _istN24(munca), !munca ? 'nicio zi lucrată' : gata ? (lucrate === 1 ? 'lucrată' : 'lucrate') : lucrate ? (lucrate === 1 ? '1 zi lucrată' : lucrate + ' zile lucrate') + ', mai ' + (ramase === 1 ? 'e 1' : 'sunt ' + ramase) + ' de făcut' : 'neîncepută', munca > baza ? '#A32D2D' : munca && munca < baza ? '#3B6D11' : '')
+    + cel('istDurIntins33', 'Întinsă pe', _istN24(intins), parti.length ? _istN24(nd + pz + ne) + ' fără lucru: ' + parti.join(', ') : 'fără întreruperi', intins > baza ? '#A32D2D' : '')
+    + `</div>`;
+}
 // desenul: planul de bază și realul pe aceleași zile, cu săgeți la Start și la Finish
 function _istDesen24(d) {
   const { s, b, zb, pzb, bs, be, r0, r1 } = d, W = 576, X0 = 92, ROS = '#A32D2D', VER = '#3B6D11', DES = '#C0DD97';
@@ -9459,7 +9484,7 @@ function mppOpenHistory(key) {
             <div style="color:var(--text2);margin-top:4px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${_dupEsc(col || '#888780')};margin-right:6px"></span>${_dupEsc(x.trade + (x.desc ? ' · ' + x.desc : ''))}${loc ? `<br><span style="margin-left:16px">${_dupEsc(loc)}</span>` : ''}</div></div>
           <button class="btn btn-sm" title="Închide" onclick="closeModal('mppHistModal')"><i class="ti ti-x"></i></button>
         </div>
-        <div style="background:var(--surface2);border-radius:8px;padding:12px 16px;margin-bottom:12px">${_istDesen24(d)}${_istDeCe24(d)}${nota}</div>
+        <div style="background:var(--surface2);border-radius:8px;padding:12px 16px;margin-bottom:12px">${_istDurata33(d)}${_istDesen24(d)}${_istDeCe24(d)}${nota}</div>
         ${_istPep24(d)}${_istMutari24(d)}
       </div>
     </div>`);
