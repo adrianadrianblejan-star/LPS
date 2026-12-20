@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v935</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v936</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -9470,8 +9470,8 @@ function _istMutari24(d) {
   if (!l.length) return '';
   return `<details id="istMutari24" ${l.length < 4 ? 'open' : ''} style="border-top:1px solid var(--border);padding-top:10px;color:var(--text2)"><summary style="cursor:pointer">Mutări cu mâna după planul de bază: <b style="color:var(--text)">${l.length}</b></summary>${l.map(([k, z]) => `<div style="padding:4px 0 0 18px">${_istZi24(k)}: startul mutat de pe ${_dupEsc(z[0])} pe ${_dupEsc(z[1])}</div>`).join('')}</details>`;
 }
-function mppOpenHistory(key) {
-  const p = state.currentProject, d = p && p.sqa ? _istDate24(p, key) : null;
+function mppOpenHistory(key, viu36, lista36) {   // v936: deschis dintr-o listă a panoului „Status activități” (lista36 = 'pornit' / 'durat' / 'avans'), are jos, lipite de marginea ferestrei (rămân la vedere și la un istoric lung), „Arată pe grid” și „Înapoi la listă”
+  const p = state.currentProject, d = p && p.sqa ? _istDate24(p, key, viu36) : null;
   if (!d) { if (p && p.sqa && (p.sqa.items || {})[key]) toast('Activitatea nu e în planul de execuție, deci nu are istoric.'); return; }
   const x = d.x, col = ((p.trades || []).find(t => t.name === x.trade) || {}).color, loc = _sqaAncLoc9(x.id);
   const nota = d.b ? '' : `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);color:var(--text2)">${d.bz && d.bz !== activeMppRev(p) ? 'Activitatea nu e în planul de bază, deci nu are cu ce fi comparată.' : 'Planul de bază nu e finalizat încă, deci nu are cu ce fi comparată.'}</div>`;
@@ -9486,6 +9486,9 @@ function mppOpenHistory(key) {
         </div>
         <div style="background:var(--surface2);border-radius:8px;padding:12px 16px;margin-bottom:12px">${_istDurata33(d)}${_istDesen24(d)}${_istDeCe24(d)}${nota}</div>
         ${_istPep24(d)}${_istMutari24(d)}
+        ${lista36 ? `<div id="istDinLista36" style="position:sticky;bottom:0;display:flex;gap:8px;margin:14px -1.5rem -1.5rem;padding:12px 1.5rem 14px;background:var(--surface);border-top:1px solid var(--border);border-radius:0 0 var(--radius-lg) var(--radius-lg)">
+          <button class="btn btn-sm" id="istPeGrid36" onclick="closeModal('mppHistModal');mppRepGotoAct('${_dupEsc(x.id || '')}')" title="Du-mă la activitate, pe grid"><i class="ti ti-map-pin"></i> Arată pe grid</button>
+          <button class="btn btn-sm" id="istInapoi36" onclick="closeModal('mppHistModal');mppStLista36('${_dupEsc(lista36)}', true)"><i class="ti ti-arrow-left"></i> Înapoi la listă</button></div>` : ''}
       </div>
     </div>`);
 }
@@ -12963,13 +12966,14 @@ function _mppStPeps34(p) {
 //   neterm (cerută până la T, negata) · inainte (cerută înaintea primului PEP și neevaluată de nimeni — se arată separat) ·
 //   viitor (cerută după T) · nouaTerm / noua (nu e în planul de bază). Cauza celor cu roșu: durat / pornit / neev.
 function _mppStFel34(P, d) {
-  const s = d.s, fin = s.terminata ? s.r1 : '', gata = !!fin && fin <= P.T, o = { fin, gata, cat: '', cauza: '' };
+  const s = d.s, fin = s.terminata ? s.r1 : '', gata = !!fin && fin <= P.T, o = { fin, gata, cat: '', cauza: '', nd: 0 };
+  Object.keys(s.st).forEach(z => { if (s.st[z] === 'nd') o.nd++; });
   if (!d.b || !d.be) { o.cat = gata ? 'nouaTerm' : 'noua'; return o; }
   if (gata) { const gf = P.gal(fin), gc = P.gal(d.be); o.cat = gf === gc ? 'laTimp' : gf < gc ? 'avans' : 'tarziu'; }
   else if (d.be <= P.T) o.cat = (d.be < P.prim && !Object.keys(s.st).length) ? 'inainte' : 'neterm';
   else o.cat = 'viitor';
   if (o.cat === 'tarziu' || o.cat === 'neterm') {
-    let nd = 0; Object.keys(s.st).forEach(z => { if (s.st[z] === 'nd') nd++; });
+    const nd = o.nd;
     o.cauza = (d.u.l + s.ramase.length > d.zb.length || nd > 0) ? 'durat' : d.dS > 0 ? 'pornit' : (!s.terminata && d.trecute.length) ? 'neev' : 'durat';
   }
   return o;
@@ -13007,7 +13011,9 @@ function _mppStatus32(p) {
       if (!d) return;
       const x = { term: !!d.s.terminata, rosu: !!d.b && d.dF > 0 };
       // v934: cu cel puțin un PEP închis, roșul e pe PEP-uri — terminată într-un PEP mai târziu decât cel cerut, sau cerută și negata
-      if (out.P) { const f = _mppStFel34(out.P, d); x.fin = f.fin; x.gata = f.gata; x.cat = f.cat; x.cauza = f.cauza; x.rosu = f.cat === 'tarziu' || f.cat === 'neterm'; out.L.push(x); }
+      if (out.P) { const f = _mppStFel34(out.P, d); x.fin = f.fin; x.gata = f.gata; x.cat = f.cat; x.cauza = f.cauza; x.rosu = f.cat === 'tarziu' || f.cat === 'neterm';
+        x.k = y.key; x.anc = y.id || ''; x.it = y.it; x.zb = d.zb.length; x.l = d.u.l; x.ram = d.s.ramase.length; x.nd = f.nd; x.dS = d.dS; x.dF = d.dF; x.be = d.be || ''; x.inc = !!d.inceputa;   // v936: pentru rândurile listelor
+        out.L.push(x); }
       out.key[y.key] = x; if (y.id) out.id[y.id] = x;
       if (x.term) out.n.term++;
       if (x.rosu) { if (x.term) out.n.tz++; else out.n.imp++; }
@@ -13056,7 +13062,7 @@ function _mppStatusRow32(p) {
 // v934 (Dan, 20.12): panoul „Status activități” — chenar, trei rânduri, deasupra barei de butoane, la vedere cât e Status aprins.
 //   v935: rândurile strânse (panoul are ~89 px în loc de 158), fără liniile dintre ele — „sunt prea late și ocupă mult spațiu din ecran”.
 //   1: perioada + finalul proiectului (același la orice perioadă) · 2: terminate la timp / în avans / cu întârziere + neterminate ·
-//   3: de ce au întârziat cele cu roșu (au pornit târziu / au durat mai mult) + „Top întârzieri”. Listele plăcuțelor vin în versiunea următoare.
+//   3: de ce au întârziat cele cu roșu (au pornit târziu / au durat mai mult) + „Top întârzieri”. Din v936 plăcuțele cauzelor și cifra „în avans” își deschid lista (mppStLista36).
 function _mppStatusPanou34(S) {
   if (!['pep', 'luna', 'tot'].includes(_mppStPer34)) _mppStPer34 = 'pep';
   const N = _mppStNum34(S, _mppStPer34), gri = 'color:var(--text3);font-weight:400';
@@ -13065,10 +13071,13 @@ function _mppStatusPanou34(S) {
   if (s9 && s9.re) { const d = s9.re, dF = s9.dF || 0;
     fin = `<span id="mppStatusFin32">Final proiect: <b>${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}</b> · <b style="color:${dF > 0 ? '#b91c1c' : '#15803d'}">${dF > 0 ? dF + ' z.l. mai târziu' : dF < 0 ? (-dF) + ' z.l. mai devreme' : 'la timp'}</b></span>`; }
   const seg = (v, t, tt) => { const ales = _mppStPer34 === v; return `<button class="btn btn-sm lpsFrozenOk" id="mppStPer34_${v}" onclick="mppStPer34('${v}')" title="${tt}" aria-pressed="${ales}" style="height:22px;min-height:0;padding:0 10px;border-radius:16px;font-size:12.5px;font-weight:${ales ? '700;background:#1f2937;color:#fff;border:1.5px solid #1f2937' : '400;background:var(--surface);color:var(--text);border:1.5px solid var(--border2)'}">${t}</button>`; };
-  const cifra = (id, n, t, cul, tt) => `<span id="mppStN34_${id}" title="${tt}" style="flex:1;min-width:0;display:inline-flex;align-items:baseline;gap:8px;background:var(--surface2);border-radius:8px;padding:1px 12px"><b style="font-size:15px;font-weight:700${cul && n ? ';color:' + cul : ''}">${n}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span></span>`;
+  // v936: cu „clic" și cel puțin o activitate, căsuța e buton și deschide lista ei
+  const cifra = (id, n, t, cul, tt, clic) => { const ap = !!(clic && n), st = `flex:1;min-width:0;display:inline-flex;align-items:baseline;gap:8px;background:var(--surface2);border-radius:8px;padding:1px 12px`, mij = `<b style="font-size:15px;font-weight:700${cul && n ? ';color:' + cul : ''}">${n}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span>`;
+    return ap ? `<button class="lpsFrozenOk" id="mppStN34_${id}" onclick="${clic}" title="${tt} — clic: lista lor" style="${st};border:0;font:inherit;color:inherit;text-align:left;cursor:pointer">${mij}<i class="ti ti-chevron-right" style="align-self:center;margin-left:auto;font-size:14px;color:var(--text3)"></i></button>` : `<span id="mppStN34_${id}" title="${tt}" style="${st}">${mij}</span>`; };
   const lat = 'width:clamp(190px,17.5vw,262px);height:26px;min-height:0;display:inline-flex;align-items:center;gap:10px;padding:0 10px 0 4px;border:1px solid var(--border2);border-radius:9px;background:var(--surface);color:var(--text);font-weight:400;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.09);box-sizing:border-box';
   const ico = (i, gol) => `<span style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:${gol ? 'var(--surface2)' : '#FEE2E2'}"><i class="ti ti-${i}" style="font-size:14px;color:${gol ? 'var(--text3)' : '#b91c1c'}"></i></span>`;
-  const plac = (id, n, t, i, tt) => { const gol = !n; return `<span id="mppStC34_${id}" title="${tt}" style="${lat}${gol ? ';opacity:.55' : ''}">${ico(i, gol)}<b style="font-size:15px;font-weight:700;line-height:1;color:${gol ? 'var(--text3)' : '#b91c1c'}">${n}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span></span>`; };
+  const plac = (id, n, t, i, tt) => { const gol = !n, mij = `${ico(i, gol)}<b style="font-size:15px;font-weight:700;line-height:1;color:${gol ? 'var(--text3)' : '#b91c1c'}">${n}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span>`;
+    return gol ? `<span id="mppStC34_${id}" title="${tt}" style="${lat};opacity:.55">${mij}</span>` : `<button class="btn lpsFrozenOk" id="mppStC34_${id}" onclick="mppStLista36('${id}')" title="${tt} — clic: lista lor" style="${lat}">${mij}<i class="ti ti-chevron-right" style="font-size:16px;margin-left:auto;color:var(--text3)"></i></button>`; };
   const note = [];
   if (N.inainte) note.push(`<span id="mppStInainte34" title="Planul de bază le cerea terminate înaintea primului PEP și nu le-a evaluat nimeni — nu intră la „neterminate”"><b style="color:var(--text2)">${N.inainte}</b> dinaintea primului PEP, ${N.inainte === 1 ? 'neevaluată' : 'neevaluate'}</span>`);
   if (N.neev) note.push(`<span id="mppStNeev34" title="Cerute de planul de bază, negata și cu zile trecute pe care nu le-a evaluat nimeni">${N.neev} cu zile neevaluate</span>`);
@@ -13081,7 +13090,7 @@ function _mppStatusPanou34(S) {
       </div>
       <div style="display:flex;align-items:center;gap:8px;margin:3px 0">
         ${cifra('laTimp', N.laTimp, N.laTimp === 1 ? 'terminată la timp' : 'terminate la timp', '', 'Terminate în perioadă, în PEP-ul în care le cerea planul de bază')}
-        ${cifra('avans', N.avans, N.avans === 1 ? 'terminată în avans' : 'terminate în avans', '#15803d', 'Terminate în perioadă, într-un PEP mai devreme decât cel cerut de planul de bază')}
+        ${cifra('avans', N.avans, N.avans === 1 ? 'terminată în avans' : 'terminate în avans', '#15803d', 'Terminate în perioadă, într-un PEP mai devreme decât cel cerut de planul de bază', "mppStLista36('avans')")}
         ${cifra('tarziu', N.tarziu, N.tarziu === 1 ? 'terminată cu întârziere' : 'terminate cu întârziere', '#b91c1c', 'Terminate în perioadă, într-un PEP mai târziu decât cel cerut de planul de bază')}
         ${cifra('neterm', N.neterm, N.neterm === 1 ? 'neterminată' : 'neterminate', '#b91c1c', 'Cerute de planul de bază până la sfârșitul perioadei și încă negata')}
         ${N.noi ? `<span id="mppStNoi34" title="Terminate în perioadă, dar nu sunt în planul de bază" style="${gri};white-space:nowrap">+ ${N.noi} ${N.noi === 1 ? 'nouă terminată' : 'noi terminate'}</span>` : ''}
@@ -13096,6 +13105,63 @@ function _mppStatusPanou34(S) {
         <span style="justify-self:end;text-align:right;${gri}">${note.join(' · ')}</span>
       </div>
     </div>`;
+}
+// v936 (Dan, 20.12): listele din spatele panoului — „au pornit târziu”, „au durat mai mult”, „în avans” — pe perioada aleasă în panou.
+//   Rândul spune în cuvinte ce s-a întâmplat (cifrele istoricului) și în ce PEP era cerută / s-a terminat; clic pe rând = istoricul
+//   activității (cu „Arată pe grid” și „Înapoi la listă”); butonul „Pe grid” de pe rând duce direct la ea.
+let _mppStLista36 = { ce: '', rd: [], sus: 0 };
+function _mppStRanduri36(S, N, ce) {
+  const inP = x => x.gata && x.fin >= N.a && x.fin <= N.T;
+  const rd = S.L.filter(x => ce === 'avans' ? (x.cat === 'avans' && inP(x)) : (x.cauza === ce && (x.cat === 'neterm' || (x.cat === 'tarziu' && inP(x)))));
+  // întâi cele terminate, apoi neterminatele; în fiecare grupă, cea mai mare abatere sus
+  return rd.sort((a, b) => ((a.cat === 'neterm') - (b.cat === 'neterm')) || (ce === 'avans' ? a.dF - b.dF : b.dF - a.dF));
+}
+function mppStLista36(ce, inapoi) {
+  const p = state.currentProject; if (!p || !['pornit', 'durat', 'avans'].includes(ce)) return;
+  let S = null; try { S = _mppStatus32(p); } catch (e) { S = null; }
+  if (!S || !S.P) return;
+  const P = S.P, N = _mppStNum34(S, _mppStPer34), rd = _mppStRanduri36(S, N, ce), n = k => _istN24(k), zi = z => (+z.slice(8)) + '.' + z.slice(5, 7);
+  const gn = iso => { const e = P.peps.find(q => iso >= q.a && iso <= q.b); return e ? 'PEP ' + e.nr : 'săpt. ' + zi(P.gal(iso)); };
+  const ceS = x => ce === 'durat' ? n(x.zb) + ' în plan · ' + (x.l ? n(x.l) + (x.l === 1 ? ' lucrată' : ' lucrate') : 'nelucrată') + (x.ram ? ', mai ' + (x.ram === 1 ? 'e 1' : 'sunt ' + x.ram) + ' de făcut' : '') + (x.nd ? ' · ' + n(x.nd) + ' Not done' : '')
+    : ce === 'pornit' ? (x.inc ? 'a pornit cu ' : 'pornește cu ') + n(x.dS) + ' mai târziu · ' + n(x.l + x.ram) + ' de lucru' + (x.l + x.ram === x.zb ? ', ca în plan' : ' (' + n(x.zb) + ' în plan)')
+    : 'gata cu ' + n(-x.dF) + ' mai devreme';
+  const unde = x => 'cerută în ' + gn(x.be) + ' · ' + (x.cat === 'neterm' ? 'neterminată' : 'terminată în ' + gn(x.fin));
+  const rand = (x, i) => { const it = x.it || {}, col = ((p.trades || []).find(t => t.name === it.trade) || {}).color || '#888780', loc = x.anc ? (_sqaAncLoc9(x.anc) || '') : '';
+    return `<div class="mppStRand36" data-anc="${_dupEsc(x.anc)}" onclick="mppStListaIst36(${i})" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" style="display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--border);cursor:pointer">
+      <span style="flex:none;width:10px;height:10px;border-radius:50%;background:${_dupEsc(col)}"></span>
+      <span style="flex:1;min-width:0"><span style="display:block;font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_dupEsc((it.trade || '') + (it.desc ? ' · ' + it.desc : ''))} <span style="font-weight:400;color:var(--text3);font-size:12px">${_dupEsc(loc)}</span></span>
+        <span style="display:block;font-size:12px;color:var(--text2)">${ceS(x)} <span style="color:var(--text3)">· ${unde(x)}</span></span></span>
+      <button class="btn btn-sm" onclick="event.stopPropagation();mppStListaGrid36(${i})" title="Du-mă la activitate, pe grid" style="flex:none;white-space:nowrap"><i class="ti ti-map-pin"></i> Pe grid</button></div>`; };
+  const tz = rd.filter(x => x.cat !== 'neterm').length, cap = (t, k) => `<div style="font-size:12px;font-weight:700;color:var(--text2);margin:12px 0 2px">${t} (${k})</div>`;
+  const TIT = { durat: ['hourglass-high', 'Au durat mai mult', '#FEE2E2', '#b91c1c'], pornit: ['clock-play', 'Au pornit târziu', '#FEE2E2', '#b91c1c'], avans: ['player-track-next', 'Terminate în avans', '#DCFCE7', '#15803d'] }[ce];
+  let corp = '';
+  rd.forEach((x, i) => { if (ce !== 'avans' && i === 0 && tz) corp += cap('Terminate cu întârziere', tz); if (ce !== 'avans' && i === tz && rd.length > tz) corp += cap('Neterminate', rd.length - tz); corp += rand(x, i); });
+  if (!rd.length) corp = '<div style="padding:14px 6px;color:var(--text2)">Nicio activitate în perioada aleasă.</div>';
+  _mppStLista36 = { ce, rd, sus: inapoi ? _mppStLista36.sus : 0 };
+  const vechi = document.getElementById('mppStLista36'); if (vechi) vechi.remove();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal-backdrop" id="mppStLista36" onclick="if(event.target===this)closeModal('mppStLista36')">
+      <div class="modal" style="max-width:660px;font-size:13px;line-height:1.45">
+        <div class="modal-header">
+          <div class="modal-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:${TIT[2]}"><i class="ti ti-${TIT[0]}" style="font-size:17px;color:${TIT[3]}"></i></span>${TIT[1]} <span id="mppStListaCat36" style="font-weight:400;font-size:13px;color:var(--text2)">· ${rd.length} ${rd.length === 1 ? 'activitate' : 'activități'} · ${N.nume}</span></div>
+          <button class="btn btn-sm" title="Închide" onclick="closeModal('mppStLista36')"><i class="ti ti-x"></i></button>
+        </div>
+        <div id="mppStListaCorp36" style="max-height:62vh;overflow-y:auto;padding-right:4px">${corp}</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:10px">Clic pe un rând deschide istoricul activității · „Pe grid” te duce la ea.</div>
+      </div>
+    </div>`);
+  const c = document.getElementById('mppStListaCorp36'); if (c && _mppStLista36.sus) c.scrollTop = _mppStLista36.sus;
+}
+function _mppStListaTine36() { const c = document.getElementById('mppStListaCorp36'); if (c) _mppStLista36.sus = c.scrollTop; }
+function mppStListaIst36(i) {   // clic pe rând: istoricul activității, cu drumul înapoi la listă
+  const x = _mppStLista36.rd[i]; if (!x) return;
+  _mppStListaTine36(); closeModal('mppStLista36');
+  mppOpenHistory(x.k, x.it, _mppStLista36.ce);
+}
+function mppStListaGrid36(i) {   // „Pe grid” de pe rând
+  const x = _mppStLista36.rd[i]; if (!x) return;
+  closeModal('mppStLista36');
+  mppRepGotoAct(x.anc);
 }
 // Override manual al modului de vizualizare MPP: utilizatorul poate forța
 // SĂPTĂMÂNI la orice zoom (util la crearea MPP-ului cu zoom mare).
