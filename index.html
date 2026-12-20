@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v931</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v932</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -9251,8 +9251,8 @@ function _istStare24(p, y) {
   if (!ramase.length && ultima && _pepFmtIso(_lpsAddDays(y.s, Math.max(1, Math.round((y.it.span || 1) * 7)) - 1)) > ultima) ramase = [...new Set(toate.filter(q => !q.o.status && q.iso > ultima).map(q => q.iso))];
   return { ops, toate, st, plan, facute, ramase, r0: facute[0] || '', r1: facute[facute.length - 1] || '', terminata: !!facute.length && !ramase.length && st[ultima] !== 'nd' };
 }
-function _istDate24(p, key) {
-  const viu = (p.sqa.items || {})[key], pv = _cmpPlans(p).find(z => z.live);
+function _istDate24(p, key, viu32) {   // v932: viu32 = activitatea vie dată direct (socoteala „Status activități” nu depinde de ce plan e pe ecran)
+  const viu = viu32 || (p.sqa.items || {})[key], pv = _cmpPlans(p).find(z => z.live);
   if (!viu || !pv) return null;
   const act = _cmpItems(p, pv.rev), x = act.find(y => y.id && y.id === viu._id) || act.find(y => y.key === key);
   if (!x) return null;
@@ -12912,46 +12912,74 @@ let _mppCW = 0;           // lățimea coloanei MPP folosită la ultimul render 
 const PEP_DAY_MIN = 18;   // px/zi de la care apar zilele în MPP (pe măsură ce dai zoom in)
 const MPP_DAY_COMFORT = 40;   // px/zi ținta la intrarea în modul Zile — lucrabil, nu doar lizibil
 // ── MOD STATUS (principiul 16) ──────────────────────────────────────
-// Vedere comutabilă: GRI = finalizată curat; CHENAR ROȘU = afectată (restanță
-// deschisă: ND nereprogramat, sau ND reprogramat încă neacoperit de execuție
-// confirmată, sau final depășit cu sarcini neevaluate); normal = pe plan.
+// v932 (Dan, 20.12): pe grid doar două semne — GRI = terminată · CONTUR ROȘU = iese mai târziu decât în planul
+// de bază ★ (fie terminată, fie nu; la fel la milestone-uri). Fără „?” pe neevaluate: rămân în culoarea lor și apar
+// doar ca număr în rândul de sus. Activitatea care nu e în planul de bază nu primește roșu (nu are cu ce fi comparată).
+// Socoteala e cea a istoricului (_istDate24): roșul de pe grid și „De ce s-a terminat târziu” nu se pot contrazice.
 let _mppStatusMode = false;
 function mppToggleStatusMode() {
   _mppStatusMode = !_mppStatusMode;
   renderSQA();
 }
-function _mppItemStatus(p, key, item) {
-  if (!item || item._sf || !item.daily) return null;
-  const sm = mppStartMonday(p);
-  if (!sm) return null;
-  let lastNdIso = null, ndNoResched = false, anyOp = false, anyNoStatus = false, anyDoneAfterNd = false;
-  const opsByIso = [];
-  Object.keys(item.daily).forEach(iso => {
-    _dayOps(item.daily[iso]).forEach(o => {
-      if (!o || (!o.text && !o.status && !o.team && !o.resp)) return;
-      anyOp = true;
-      if (!o.status) { anyNoStatus = true; return; }
-      if (o.status === 'notdone') {
-        if (!o.resched && !o.dismissed) ndNoResched = true;
-        if (!lastNdIso || iso > lastNdIso) lastNdIso = iso;
-      }
-      opsByIso.push({ iso, st: o.status });
+let _st32 = null;   // socoteala unei desenări: { id, key, ms, n: { term, tz, imp, nec, noi }, baza }
+function _mppStatus32(p) {
+  if (_st32) return _st32;
+  const out = { id: {}, key: {}, ms: {}, n: { term: 0, tz: 0, imp: 0, nec: 0, noi: 0 }, baza: false };
+  _st32 = out;
+  setTimeout(() => { if (_st32 === out) _st32 = null; }, 0);   // ține doar cât o desenare; următoarea socotește din nou
+  if (!p) return out;
+  const bz = mppPlanRev(p), act = activeMppRev(p);
+  out.baza = !!(bz && act && bz !== act);
+  _cmpMemo32 = { plans: null, items: new Map() };
+  try {
+    const pv = _cmpPlans(p).find(z => z.live);
+    (pv ? _cmpItems(p, pv.rev) : []).forEach(y => {
+      let d = null; try { d = _istDate24(p, y.key, y.it); } catch (e) { d = null; }
+      if (!d) return;
+      const x = { term: !!d.s.terminata, rosu: !!d.b && d.dF > 0 };
+      out.key[y.key] = x; if (y.id) out.id[y.id] = x;
+      if (x.term) out.n.term++;
+      if (x.rosu) { if (x.term) out.n.tz++; else out.n.imp++; }
+      if (!x.term && d.trecute.length) out.n.nec++;
+      if (out.baza && !d.b) out.n.noi++;
     });
-  });
-  if (lastNdIso) {
-    anyDoneAfterNd = opsByIso.some(x => x.st === 'done' && x.iso > lastNdIso);
+  } catch (e) {} finally { _cmpMemo32 = null; }
+  // milestone-urile: confirmat = gri · data de azi mai târziu decât în planul de bază = contur roșu
+  try {
+    const lista = rv => { const o = []; Object.values((rv && (rv.data || (rv === act ? p.sqa : null)) || {}).milestones || {}).forEach(v => (Array.isArray(v) ? v : [v]).forEach(m => { if (m && m._id) o.push(m); })); return o; };
+    const inBaza = {}; if (out.baza) lista(bz).forEach(m => { inBaza[m._id] = m; });
+    lista(act).forEach(m => { const b = inBaza[m._id]; out.ms[m._id] = { conf: m.status === 'done', rosu: !!(b && b.date && m.date && m.date > b.date) }; });
+  } catch (e) {}
+  return out;
+}
+function _mppItemStatus(p, key, item) {   // → { term, rosu } sau null
+  if (!item || item._sf) return null;
+  const S = _mppStatus32(p);
+  return (item._id ? S.id[item._id] : S.key[key]) || null;
+}
+// v932: rândul de deasupra gridului, cât e „Status activități” aprins — cifrele și cuvintele de la 3.3 Comparația
+function _mppStatusRow32(p) {
+  let S = null; try { S = _mppStatus32(p); } catch (e) { S = null; }
+  if (!S) return '';
+  const n = S.n, pat = (bg, ex) => `<span style="display:inline-block;width:22px;height:13px;border-radius:3px;background:${bg};${ex || ''}"></span>`;
+  const sep = '<span style="width:1px;height:18px;background:var(--border2)"></span>', gri = 'color:var(--text3);font-weight:400';
+  let fin = '';
+  if (S.baza) {
+    let s9 = null; try { s9 = _cmpSoc32('sum'); } catch (e) { s9 = null; }
+    if (s9 && s9.re) { const d = s9.re, dF = s9.dF || 0;
+      fin = `<span id="mppStatusFin32">Final proiect: <b>${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}</b> · <b style="color:${dF > 0 ? '#b91c1c' : '#15803d'}">${dF > 0 ? dF + ' z.l. mai târziu' : dF < 0 ? (-dF) + ' z.l. mai devreme' : 'la timp'}</b></span>${sep}`; }
   }
-  // finalul barei
-  const rng = _sqaItemIsoRange(p, key, item);
-  const todayIso = _pepFmtIso(new Date());
-  const ended = rng && rng.e < todayIso;
-  // AFECTATĂ
-  if (ndNoResched) return 'affected';
-  if (lastNdIso && !anyDoneAfterNd) return 'affected';        // recuperare neconfirmată
-  if (ended && anyNoStatus) return 'affected';                 // uitată deschisă
-  // FINALIZATĂ
-  if (ended && anyOp && !anyNoStatus) return 'done';
-  return null;
+  const tot = n.tz + n.imp;
+  return `<div id="mppStatusRow32" style="display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;margin:0 0 8px;padding:7px 14px;background:var(--surface);border:1px solid var(--border2);border-radius:10px;font-size:13px;color:var(--text)">
+      <b style="color:#b91c1c"><i class="ti ti-traffic-lights"></i> Status activități</b>
+      ${fin}
+      <span style="display:inline-flex;align-items:center;gap:7px">${pat('#a8a49c')}<span><b>${n.term}</b> ${n.term === 1 ? 'terminată' : 'terminate'}</span></span>
+      ${S.baza ? `<button class="btn btn-sm lpsFrozenOk" id="mppStatusTop32" onclick="mppStatusTop32()" title="Deschide „Top întârzieri” — lista de la 3.3 Comparația" style="display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border:1.5px solid #dc2626;border-radius:16px;background:#FEF2F2;color:var(--text);font-weight:400">${pat('#60a5fa', 'outline:2.5px solid #dc2626;outline-offset:1.5px')}<span><b>${tot}</b> ${tot === 1 ? 'întârziată' : 'întârziate'} <span style="${gri}">· ${n.tz} ${n.tz === 1 ? 'terminată' : 'terminate'} · ${n.imp} ${n.imp === 1 ? 'neterminată' : 'neterminate'}</span></span><i class="ti ti-chevron-right" style="font-size:14px;color:#b91c1c"></i></button>`
+        : `<span style="color:var(--text3)">Nu există încă un plan de bază — întârzierile nu se pot socoti.</span>`}
+      ${(S.baza && n.noi) ? `<span><b>${n.noi}</b> ${n.noi === 1 ? 'nouă' : 'noi'} <span style="${gri}">(nu ${n.noi === 1 ? 'e' : 'sunt'} în planul de bază)</span></span>` : ''}
+      ${sep}
+      <span style="color:var(--text2)"><b>${n.nec}</b> cu zile trecute, ${n.nec === 1 ? 'neconfirmată' : 'neconfirmate'}</span>
+    </div>`;
 }
 // Override manual al modului de vizualizare MPP: utilizatorul poate forța
 // SĂPTĂMÂNI la orice zoom (util la crearea MPP-ului cu zoom mare).
@@ -15544,7 +15572,9 @@ function _cmpRevMonday(rev) {
   return null;
 }
 // setul de planuri selectabile: reviziile MPP + planul VIU
+let _cmpMemo32 = null;   // v932: ținere de minte DOAR pe durata unei socoteli (Status activități): { plans, items: Map(rev → listă) }
 function _cmpPlans(p) {
+  if (_cmpMemo32 && _cmpMemo32.plans) return _cmpMemo32.plans;
   // v361: revizia ACTIVĂ (execuția) nu apare ca revizie separată — ea E planul viu
   // (intrarea LIVE). Alegerea ei ca „bază” compara planul viu cu el însuși (bug-ul
   // „fantoma identică cu realul”). Baza = doar fotografii înghețate.
@@ -15556,10 +15586,12 @@ function _cmpPlans(p) {
     startDate: act.startDate || (mppPlanRev(p) || {}).startDate,      // v365: plasă de siguranță pe start
     startMonday: act.startMonday || (mppPlanRev(p) || {}).startMonday
   }, live: true });
+  if (_cmpMemo32) _cmpMemo32.plans = out;
   return out;
 }
 // itemele unui plan, normalizate pe DATE calendaristice absolute (aliniere corectă între planuri)
 function _cmpItems(p, rev) {
+  if (_cmpMemo32) { const c32 = _cmpMemo32.items.get(rev); if (c32) return c32; }
   const mon = _cmpRevMonday(rev);
   const cols = (rev.data || {}).columns || [];
   const out = [];
@@ -15578,6 +15610,7 @@ function _cmpItems(p, rev) {
     while (eD > sD && !_dowIsWork((eD.getDay() + 6) % 7, wd) && g++ < 7) eD = _lpsAddDays(eD, -1);   // capăt pe ultima zi lucrătoare
     out.push({ key, laneId: ln, it, id: it._id || null, fk: ln + '|' + (it.trade || '') + '|' + (it.desc || ''), s: sD, e: eD, wd, trade: it.trade || '', desc: it.desc || '' });
   });
+  if (_cmpMemo32) _cmpMemo32.items.set(rev, out);
   return out;
 }
 function _cmpWorkDaysBetween(a, b, wd) {   // zile lucrătoare în (a, b] — deriva capătului
@@ -15606,6 +15639,27 @@ function mppBaselineOpen() {
   _cmpOverId = 'LIVE';
   _cmpRender();
   _cmpGoDd38();   // v838
+}
+// v932: socoteala Comparației FĂRĂ fereastră, pentru rândul și lista de la „Status activități” (3.1 / 3.2).
+//   cat = 'sum' → doar cifrele rezumatului (_cmpSum9: finalul proiectului) · 'tot' → și lista întârzierilor cu fișele ei (_cmpLateList9, _cmpBars9).
+//   Perechea e cea cu care se deschide 3.3 (baza ★ față de execuția la zi), fără filtre și fără plieri. Alegerile ferestrei rămân neatinse.
+function _cmpSoc32(cat) {
+  const p = state.currentProject; if (!p) return null;
+  const actId = (activeMppRev(p) || {}).id;
+  const frozen = (p.mppRevs || []).filter(r => r.id !== actId);
+  if (!frozen.length) return null;
+  const bDef = frozen.find(r => r.baseline) || frozen.slice().sort((a, b2) => (a.createdAt || '') < (b2.createdAt || '') ? 1 : -1)[0];
+  if (document.getElementById('mppBaseModal')) return (cat !== 'tot' && _cmpBaseId === bDef.id && _cmpOverId === 'LIVE') ? (window._cmpSum9 || null) : null;   // 3.3 e deschisă: nu i se strică nimic
+  const tin = { b: _cmpBaseId, o: _cmpOverId, f: _cmpF9, c: _cmpColl9 };
+  _cmpBaseId = bDef.id; _cmpOverId = 'LIVE'; _cmpF9 = { trade: '', cat: '', secs: {}, subs: {}, abateri: false, fixe: false, q: '', cw: '' }; _cmpColl9 = {};
+  let bun = false;
+  try { window._cmpSum9 = null; _cmpRender(cat === 'tot' ? 'tot' : 'sum'); bun = !!window._cmpSum9; } catch (e32) { bun = false; }
+  finally { _cmpBaseId = tin.b; _cmpOverId = tin.o; _cmpF9 = tin.f; _cmpColl9 = tin.c; }
+  return bun ? window._cmpSum9 : null;
+}
+function mppStatusTop32() {   // clic pe „N întârziate” din rândul Status: lista „Top întârzieri” de la 3.3, așa cum e ea
+  if (!_cmpSoc32('tot')) { toast('Nu există încă un plan de bază cu care să compar — apasă întâi „Finalizează” la 3.1'); return; }
+  cmpLatePop9();
 }
 function _cmpGoDd38() { const put = () => { const sc = document.querySelector('#mppBaseModal div[style*="overflow:auto"]'); if (sc && window._cmpDdGo38 != null) sc.scrollLeft = window._cmpDdGo38; }; put(); setTimeout(put, 60); }
 function _cmpSet(which, v) { if (which === 'b') _cmpBaseId = v; else _cmpOverId = v; _cmpRender(); }
@@ -16144,15 +16198,17 @@ function cmpSitPop9() {
       <div style="overflow-y:auto;padding:12px 18px 16px">${corp9}</div>
     </div></div>`);
 }
-function _cmpRender() {
+function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socoteala, fără fereastră (vezi _cmpSoc32)
+  if (doar32 !== 'sum') {
   window._cmpBars9 = [];   // v680: fisele barelor se reconstruiesc la fiecare desenare
   window._cmpLateList9 = [];   // v687: topul intarzierilor
+  }
   if (typeof cmpHovHide9 === 'function') cmpHovHide9();   // v696
   const p = state.currentProject;
   const plans = _cmpPlans(p);
   const base = plans.find(x => x.id === _cmpBaseId && !x.live);
   const over = plans.find(x => x.id === _cmpOverId);
-  if (!base || !over) { toast('Alege planurile de comparat'); return; }
+  if (!base || !over) { if (!doar32) toast('Alege planurile de comparat'); return; }
   const A = _cmpItems(p, base.rev);    // BAZA (fantome)
   const B = _cmpItems(p, over.rev);    // SUPRAPUSUL (viu)
   // împerechere: întâi pe id stabil, apoi fallback pe lane|trade|desc (în ordinea startului)
@@ -16187,7 +16243,7 @@ function _cmpRender() {
     }); }
   // cronologia comună: de la lunea minimă la duminica maximă
   const all = [...A, ...B];
-  if (!all.length) { toast('Planurile alese nu au activități'); return; }
+  if (!all.length) { if (!doar32) toast('Planurile alese nu au activități'); return; }
   let minD = all[0].s, maxD = all[0].e;
   all.forEach(x => { if (x.s < minD) minD = x.s; if (x.e > maxD) maxD = x.e; });
   [...MA9, ...MB9].forEach(x => { if (x.d < minD) minD = x.d; if (x.d > maxD) maxD = x.d; });   // v713: si diamantele intra in axa
@@ -16228,6 +16284,7 @@ function _cmpRender() {
     A.forEach(a => { if (!pe9 || a.e > pe9) pe9 = a.e; });
     B.forEach(b9 => { if (!re9 || b9.e > re9) re9 = b9.e; });
     if (pe9 && re9) { window._cmpSum9.pe = pe9; window._cmpSum9.re = re9; window._cmpSum9.dF = _cmpWorkDaysBetween(pe9, re9, 5); } }
+  if (doar32 === 'sum') return;   // v932: rândul de la Status are nevoie doar de finalul proiectului
   window._cmpSecSum9 = [];
   // ═══ v678 — DESENUL NOU (felia 1 a comparatiei; deciziile din 01.11) ═══
   // Varianta B: planul = contur punctat EXACT la locul lui, realul = bara plina peste.
@@ -16645,6 +16702,7 @@ function _cmpRender() {
   const bodyHTML = `<div style="position:relative">${rowsArr.join('')}${linksSvg}</div>`;
     const selHTML = (which, cur, plansL) => `<select onchange="_cmpSet('${which}', this.value)" style="padding:5px 8px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);font-size:12px;font-weight:600;max-width:290px">
       ${plansL.map(x => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${_dupEsc(x.nume)}</option>`).join('')}</select>`;
+  if (doar32) return;   // v932: lista și fișele sunt gata; fereastra nu se desenează
   // v724: re-randarea pastreaza locul — aceeasi zi ramane la marginea coloanei fixe
   let _keepScr9 = null;
   { const _scP9 = document.querySelector('#mppBaseModal div[style*="overflow:auto"]');
@@ -17925,6 +17983,7 @@ function renderSQA() {
   }
   if (_sqaMode === 'pep') return renderPEP();
   _sqaCellIdx99 = null;   // v899: indexul celulelor se reface la fiecare desenare
+  _st32 = null;   // v932: la fel și socoteala „Status activități”
   sqaEnsureIds();
   _sqaFixRefreshLate(state.currentProject);   // v598: alarma fixelor, mereu la zi fata de promisiune
   lpsOrphanCheck(state.currentProject);   // v483: activități invizibile pe rânduri orfane
@@ -17967,7 +18026,7 @@ function renderSQA() {
   const LEAD = Math.round(CW / 10);   // v434: spatiul-tampon dinainte de sapt. 1, ingustat la 20% din cat era (CW/2 -> CW/10)
   _sqaLead = LEAD;
 
-  document.getElementById('moduleContent').innerHTML = `
+  document.getElementById('moduleContent').innerHTML = `${(_sqaMode === 'mpp' && _mppStatusMode) ? _mppStatusRow32(p) : ''}
     <div style="display:flex;align-items:center;justify-content:flex-start;margin-bottom:.45rem;flex-wrap:wrap;gap:8px">
       <span title="Click celulă = adaugă · Click dr. activitate = copiază · Click dr. celulă goală = lipește · Drag ▐ = extinde · Drag activitate = mută · Hover activitate → ● portocaliu = trage dependență · Click linie = editează · Mâner ⠿ pe sarcină = reprogramare" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--border2);border-radius:7px;color:var(--text3);cursor:help;flex-shrink:0"><i class="ti ti-hand-click" style="font-size:13px"></i></span>
       <button class="lpsFrozenOk" onclick="lpsLegendOpen()" title="Legendă — ce înseamnă iconițele și marcajele" style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:1px solid var(--border2);border-radius:7px;background:var(--surface);color:var(--text2);cursor:pointer;font-size:11px;font-weight:700;flex-shrink:0"><i class="ti ti-list-details" style="font-size:12px"></i> Legendă</button>
@@ -17979,7 +18038,7 @@ function renderSQA() {
             style="padding:3px 7px;${_mppShowPepWindows ? 'border-color:#185FA5;color:#185FA5;background:#EFF6FF' : 'opacity:.55'}"><i class="ti ti-layout-columns"></i></button>
           <button class="btn btn-sm lpsFrozenOk" onclick="mppCleanToggle9()" title="Ascunde/arată semnele de evaluare de pe bare (✓ ✗ ⏩ 🔁 + motivele). Doar afișare — evaluările rămân neatinse."
             style="padding:3px 10px;border-radius:20px;transition:all .18s ease;${_mppClean9 ? 'background:linear-gradient(135deg,#EFF6FC,#DCEBFA);border-color:#185FA5;color:#14497E;font-weight:700;box-shadow:0 1px 4px rgba(24,95,165,.18)' : 'opacity:.6'}"><i class="ti ti-eye-off"></i> Ascunde evaluările</button>
-          <button class="btn btn-sm lpsFrozenOk" onclick="mppToggleStatusMode()" title="Status activități: GRI = finalizată curat · CHENAR ROȘU = afectată (restanță deschisă) · culoare normală = pe plan"
+          <button class="btn btn-sm lpsFrozenOk" onclick="mppToggleStatusMode()" title="Status activități: GRI = terminată · CONTUR ROȘU = iese mai târziu decât în planul de bază (terminată sau nu) · culoarea ei = încă nu e gata. La fel la milestone-uri."
             style="padding:3px 10px;border-radius:20px;transition:all .18s ease;${_mppStatusMode ? 'background:linear-gradient(135deg,#FEF2F2,#FEE2E2);border-color:#dc2626;color:#b91c1c;font-weight:700;box-shadow:0 1px 4px rgba(220,38,38,.18)' : 'opacity:.6'}"><i class="ti ti-traffic-lights"></i> Status activități</button>
           <button class="btn btn-sm lpsFrozenOk" onclick="mppReportOpen()" title="Raport pe perioadă — activități, echipe, utilaje, PPC"
             style="padding:3px 9px;border-color:#185FA5;color:#185FA5"><i class="ti ti-report-analytics" style="font-size:14px"></i> Raport</button>`;
@@ -20895,9 +20954,10 @@ function sqaItemHTML(item, key) {
   const p = state.currentProject;
   const trade = (p.trades||[]).find(t=>t.name===item.trade);
   let color = trade ? trade.color : '#888780';
-  // MOD STATUS: gri = finalizată; chenarul roșu se adaugă pe outer mai jos.
-  let _stMode = null;
-  try { _stMode = (_sqaMode === 'mpp' && _mppStatusMode) ? _mppItemStatus(p, key, item) : null; } catch (e) { _stMode = null; }
+  // MOD STATUS (v932): gri = terminată; conturul roșu (mai târziu decât în planul de bază) se adaugă pe outer mai jos.
+  let _stMode = null, _st32i = null;
+  try { _st32i = (_sqaMode === 'mpp' && _mppStatusMode) ? _mppItemStatus(p, key, item) : null; } catch (e) { _st32i = null; }
+  if (_st32i && _st32i.term) _stMode = 'done';
   if (_stMode === 'done') color = '#a8a49c';
   const txt = _sqaContrastText(color);
   const _dk = txt !== '#ffffff';
@@ -21121,7 +21181,7 @@ function sqaItemHTML(item, key) {
     }
   }
   // În day-zoom: outer transparent + pointer-events:none ca click pe gap să treacă prin la celulă.
-  const _stOutline = _stMode === 'affected' ? 'outline:2.5px solid #dc2626;outline-offset:1.5px;border-radius:5px;' : '';
+  const _stOutline = (_st32i && _st32i.rosu) ? 'outline:2.5px solid #dc2626;outline-offset:1.5px;border-radius:5px;' : '';
   const _outerStyle = (_dayZoom
     ? `background:transparent;pointer-events:none;`
     : `background:${color};border-radius:5px;cursor:pointer;`) + _stOutline;
@@ -21212,7 +21272,9 @@ function sqaMsHTML(msList, key) {
   return _ents.map((en) => {
     const ms = en.ms, idx = en.idx;
     const trade = (p.trades||[]).find(t=>t.name===ms.trade);
-    const color = trade ? trade.color : '#888780';
+    // v932: Status activități — romb gri = confirmat · contur roșu = mai târziu decât în planul de bază
+    let _st32m = null; try { _st32m = (_sqaMode === 'mpp' && _mppStatusMode && ms._id) ? (_mppStatus32(p).ms[ms._id] || null) : null; } catch (e32) { _st32m = null; }
+    const color = (_st32m && _st32m.conf) ? '#a8a49c' : (trade ? trade.color : '#888780');
     const txt = _sqaContrastText(color);
     const _fanStep = Math.max(4, Math.round(5 * _sqaZoom));
     const lx = (en.lxN + en.fan * _fanStep) + 'px';
@@ -21255,7 +21317,7 @@ function sqaMsHTML(msList, key) {
       ondblclick="event.stopPropagation();sqaOpenMs('${key}',${idx})"
       oncontextmenu="sqaMsCtx(event,'${key}',${idx})">
       <div style="position:relative;width:${MS_SIZE}px;height:${MS_SIZE}px;display:flex;align-items:center;justify-content:center;pointer-events:none">${_evBadge}${_grpBadge}${_fixBadge}${_rpzBadge}
-        <div class="${_lateCls594.trim()}" style="width:${MS_SIZE-Math.round(8*_sqaZoom)}px;height:${MS_SIZE-Math.round(8*_sqaZoom)}px;background:${color};transform:rotate(45deg);border-radius:3px;${_lateRing || (_late ? '' : 'box-shadow:0 2px 8px rgba(0,0,0,.25)')}"></div>
+        <div class="${_lateCls594.trim()}" style="width:${MS_SIZE-Math.round(8*_sqaZoom)}px;height:${MS_SIZE-Math.round(8*_sqaZoom)}px;background:${color};transform:rotate(45deg);border-radius:3px;${_lateRing || (_late ? '' : 'box-shadow:0 2px 8px rgba(0,0,0,.25)')}${(_st32m && _st32m.rosu) ? 'outline:2.5px solid #dc2626;outline-offset:1.5px;' : ''}"></div>
         <div style="position:absolute;font-size:${msFont}px;font-weight:700;color:${txt};text-align:center;width:${MS_SIZE-Math.round(14*_sqaZoom)}px;line-height:1.1;overflow:hidden;z-index:1">${(ms.desc||ms.trade||'').slice(0,10)}</div>
         ${(ms.actions && ms.actions.length > 0) ? (() => {   // v805: semafor + click → Action Plan
           let sm5 = { late: 0, open: 0, done: 0, tot: 0 }; try { sm5 = _lpsApSem05(p, _lpsApIdxMs05(p, key, idx)); } catch (e5) {}
