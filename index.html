@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v938</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v939</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -9303,7 +9303,9 @@ function _istDurata33(d) {
   return `<div id="istDurata33" style="display:flex;gap:8px;margin-bottom:14px">`
     + cel('istDurBaza33', 'Durata inițială de lucru', _istN24(baza), 'în planul de bază')
     + cel('istDurMunca33', 'Durata efectivă de lucru', _istN24(munca), !munca ? 'nicio zi lucrată' : gata ? (lucrate === 1 ? 'lucrată' : 'lucrate') : lucrate ? (lucrate === 1 ? '1 zi lucrată' : lucrate + ' zile lucrate') + ', mai ' + (ramase === 1 ? 'e 1' : 'sunt ' + ramase) + ' de făcut' : 'neîncepută', munca > baza ? '#A32D2D' : munca && munca < baza ? '#3B6D11' : '')
-    + cel('istDurIntins33', 'Întinsă pe', _istN24(intins), parti.length ? _istN24(nd + pz + ne) + ' fără lucru: ' + parti.join(', ') : 'fără întreruperi', intins > baza ? '#A32D2D' : '')
+    // v939 (Dan, 21.12): durata se numără de la prima zi lucrată; activitatea fără nicio zi lucrată și fără zi nouă în plan nu e „întinsă” pe nimic
+    + (!d.inceputa && d.faraData ? cel('istDurIntins33', 'Întinsă pe', '—', 'încă neîncepută')
+      : cel('istDurIntins33', 'Întinsă pe', _istN24(intins), parti.length ? _istN24(nd + pz + ne) + ' fără lucru: ' + parti.join(', ') : 'fără întreruperi', intins > baza ? '#A32D2D' : ''))
     + `</div>`;
 }
 // desenul: planul de bază și realul pe aceleași zile, cu săgeți la Start și la Finish
@@ -9382,7 +9384,9 @@ function _istDinainte24(d) {
 }
 function _istDeCe24(d) {
   const tr = d.trecute, tarziu = d.b && (d.dS > 0 || d.dF > 0);
-  if (!tarziu && !tr.length) return '';
+  // v939: neîncepută, cu Not done și fără zi nouă în plan — motivele se scriu și sus, pe rândul „De ce nu a început”
+  const neinc39 = !!d.b && !d.inceputa && d.faraData && d.s.ops.some(q => q.o.status === 'notdone');
+  if (!tarziu && !tr.length && !neinc39) return '';
   const { s, u } = d, nd = s.ops.filter(q => q.o.status === 'notdone'), start = _istMotive24(nd.filter(q => !d.inceputa || q.iso < d.r0)), fin = [];
   const a = _istDinainte24(d);
   if (a) {
@@ -9404,7 +9408,7 @@ function _istDeCe24(d) {
   const tot = u.l + s.ramase.length;
   if (tot > d.zb.length) fin.push(`<b>mai mult de lucru</b> (${_istN24(tot)} în loc de ${d.zb.length})`);
   const rand = (id, t, l) => `<div id="${id}" style="display:flex;gap:12px;margin-top:6px"><span style="width:156px;flex-shrink:0;color:var(--text2)">${t}</span><span style="flex:1;min-width:0">${l.length ? l.map(q => `<div>${q}</div>`).join('') : '<span style="color:var(--text2)">cauza nu e notată</span>'}</span></div>`;
-  return `<div style="margin-top:10px;padding-top:6px;border-top:1px solid var(--border)">${!d.b ? '' : d.dS > 0 && !(d.faraData && !d.inceputa) ? rand('istStart24', d.inceputa ? 'De ce a început târziu' : 'De ce începe târziu', start) : ''}${d.b && d.dF > 0 && !d.faraData ? rand('istFinish24', s.terminata ? 'De ce s-a terminat târziu' : 'De ce se termină târziu', fin) : ''}${tr.length ? rand('istRest24', 'De evaluat', [tr.length === 1 ? `o zi trecută, neevaluată: ${_istZi24(tr[0])}` : `${tr.length} zile trecute, neevaluate: ${_istZi24(tr[0])} – ${_istZi24(tr[tr.length - 1])}`]) : ''}</div>`;
+  return `<div style="margin-top:10px;padding-top:6px;border-top:1px solid var(--border)">${neinc39 ? rand('istNeinc39', 'De ce nu a început', [..._istMotive24(nd), '<span style="color:var(--text2)">nu are încă o zi nouă — de reprogramat la 4.6</span>']) : ''}${!d.b ? '' : d.dS > 0 && !(d.faraData && !d.inceputa) ? rand('istStart24', d.inceputa ? 'De ce a început târziu' : 'De ce începe târziu', start) : ''}${d.b && d.dF > 0 && !d.faraData ? rand('istFinish24', s.terminata ? 'De ce s-a terminat târziu' : 'De ce se termină târziu', fin) : ''}${tr.length ? rand('istRest24', 'De evaluat', [tr.length === 1 ? `o zi trecută, neevaluată: ${_istZi24(tr[0])}` : `${tr.length} zile trecute, neevaluate: ${_istZi24(tr[0])} – ${_istZi24(tr[tr.length - 1])}`]) : ''}</div>`;
 }
 // unde a ajuns o zi Not done: făcută pe…, reprogramată pe…, fără dată notată, nereprogramată
 function _istUnde24(d, q) {
