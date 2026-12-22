@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v939</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v940</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -9400,6 +9400,14 @@ function _istDeCe24(d) {
     if (ne) start.push(`<b>${_istN24(ne)} ${ne === 1 ? 'neevaluată' : 'neevaluate'}</b>`);
     if (pzs && !start.length) start.push(`<b>pauză</b> (${_istN24(pzs)})`);
   }
+  // v940 (Dan, 22.12): fără altă cauză notată, dar startul a fost mutat manual mai târziu după planul de bază — se spune și aici, nu doar jos, la „Mutări manuale”
+  if (d.b && d.dS > 0 && !start.length) {
+    const ml = _istMutLista40(d), nr = t => { const [z, l] = String(t).split('.').map(Number); return (l || 0) * 100 + (z || 0); };
+    if (ml.length) {
+      const a = nr(ml[0][1][0]), c = nr(ml[ml.length - 1][1][1]), u = ml[ml.length - 1];
+      if (a && c && (c > a ? c - a < 600 : a - c > 600)) start.push(`<b>startul a fost mutat manual${ml.length > 1 ? ' de ' + ml.length + ' ori' : ''}</b>${ml.length > 1 ? ', ultima dată' : ''} de pe ${_dupEsc(u[1][0])} pe ${_dupEsc(u[1][1])} (${_istZi24(u[0])})`, '<span style="color:var(--text2)">motivul mutării nu e notat</span>');
+    }
+  }
   if (d.dS > 0) fin.push(d.inceputa ? 'a început mai târziu' : 'începe mai târziu');
   fin.push(..._istMotive24(nd.filter(q => d.inceputa ? q.iso > d.r0 : d.dS <= 0)));
   const pzp = d.pzb.filter(k => !(k < d.r0 && d.pauza(k))).length, pz = u.pz - pzp;
@@ -9461,18 +9469,21 @@ function _istMutZi24(zl, t) {
   const n = _lpsAddDays(c, 1); return n.getDate() + '.' + String(n.getMonth() + 1).padStart(2, '0');
 }
 // mutările cu mâna de după planul de bază, strânse pe zile (doar cele care au schimbat startul)
-function _istMutari24(d) {
+function _istMutLista40(d) {   // v940: [[ziua mutării, [de pe, pe]], …], în ordinea zilelor
   const fin = ((d.bz || {}).planFinalizedAt || (d.bz || {}).createdAt || '').slice(0, 10), zn = {};
-  if (!d.b || !fin) return '';
+  if (!d.b || !fin) return [];
   (d.x.it.history || []).forEach(h => {
     const m = h && h.t && /^Mutare manual/.test(h.text || '') && h.text.match(/start(ul)? (\S+) → (\S+)/), z = h && h.t ? String(h.t).slice(0, 10) : '';
     if (!m || z <= fin) return;
     const [a, c] = m[1] ? [m[2], m[3]] : [_istMutZi24(m[2], h.t), _istMutZi24(m[3], h.t)];
     if (zn[z]) zn[z][1] = c; else zn[z] = [a, c];
   });
-  const l = Object.entries(zn).filter(([, z]) => z[0] !== z[1]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  return Object.entries(zn).filter(([, z]) => z[0] !== z[1]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
+function _istMutari24(d) {
+  const l = _istMutLista40(d);
   if (!l.length) return '';
-  return `<details id="istMutari24" ${l.length < 4 ? 'open' : ''} style="border-top:1px solid var(--border);padding-top:10px;color:var(--text2)"><summary style="cursor:pointer">Mutări cu mâna după planul de bază: <b style="color:var(--text)">${l.length}</b></summary>${l.map(([k, z]) => `<div style="padding:4px 0 0 18px">${_istZi24(k)}: startul mutat de pe ${_dupEsc(z[0])} pe ${_dupEsc(z[1])}</div>`).join('')}</details>`;
+  return `<details id="istMutari24" ${l.length < 4 ? 'open' : ''} style="border-top:1px solid var(--border);padding-top:10px;color:var(--text2)"><summary style="cursor:pointer">Mutări manuale după planul de bază: <b style="color:var(--text)">${l.length}</b></summary>${l.map(([k, z]) => `<div style="padding:4px 0 0 18px">${_istZi24(k)}: startul mutat de pe ${_dupEsc(z[0])} pe ${_dupEsc(z[1])}</div>`).join('')}</details>`;
 }
 function mppOpenHistory(key, viu36, lista36) {   // v936: deschis dintr-o listă a panoului „Status activități” (lista36 = 'pornit' / 'durat' / 'avans'), are jos, lipite de marginea ferestrei (rămân la vedere și la un istoric lung), „Arată pe grid” și „Înapoi la listă”
   const p = state.currentProject, d = p && p.sqa ? _istDate24(p, key, viu36) : null;
