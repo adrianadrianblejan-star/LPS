@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v942</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v943</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -13075,6 +13075,13 @@ function _mppStFel34(P, d) {
   }
   return o;
 }
+// v943 (Dan, 23.12: „așa și vreau să fie, pe PEP-uri”): nota butonului „Status activități” spune regula care e în vigoare — cu un plan de bază și cel puțin un PEP închis,
+//   conturul roșu e pe PEP-uri (din v934); altfel a rămas pe zile (v932). Milestone-urile sunt pe zile în ambele cazuri.
+function _mppStNota43(p) {
+  let pe = null; try { const bz = mppPlanRev(p), act = activeMppRev(p); pe = (bz && act && bz !== act) ? _mppStPeps34(p) : null; } catch (e) { pe = null; }
+  return pe ? 'Status activități: GRI = terminată · CONTUR ROȘU = nu s-a terminat în PEP-ul în care o cerea planul de bază (terminată mai târziu sau încă neterminată) · culoarea ei = încă nu e gata. La milestone-uri: gri = confirmat, contur roșu = data e mai târziu decât în planul de bază.'
+    : 'Status activități: GRI = terminată · CONTUR ROȘU = iese mai târziu decât în planul de bază (terminată sau nu) · culoarea ei = încă nu e gata. La fel la milestone-uri.';
+}
 let _mppStPer34 = 'pep';   // perioada aleasă în panou: 'pep' (ultimul PEP închis) · 'luna' (PEP-urile închise care încap întregi în ultimele 30 de zile) · 'tot'
 function mppStPer34(v) { _mppStPer34 = v; renderSQA(); }
 // cifrele panoului pentru o perioadă; toate perioadele se opresc la T, iar „neterminate” e același număr la oricare
@@ -18335,7 +18342,7 @@ function renderSQA() {
             style="padding:3px 7px;${_mppShowPepWindows ? 'border-color:#185FA5;color:#185FA5;background:#EFF6FF' : 'opacity:.55'}"><i class="ti ti-layout-columns"></i></button>
           <button class="btn btn-sm lpsFrozenOk" onclick="mppCleanToggle9()" title="Ascunde/arată semnele de evaluare de pe bare (✓ ✗ ⏩ 🔁 + motivele). Doar afișare — evaluările rămân neatinse."
             style="padding:3px 10px;border-radius:20px;transition:all .18s ease;${_mppClean9 ? 'background:linear-gradient(135deg,#EFF6FC,#DCEBFA);border-color:#185FA5;color:#14497E;font-weight:700;box-shadow:0 1px 4px rgba(24,95,165,.18)' : 'opacity:.6'}"><i class="ti ti-eye-off"></i> Ascunde evaluările</button>
-          <button class="btn btn-sm lpsFrozenOk" onclick="mppToggleStatusMode()" title="Status activități: GRI = terminată · CONTUR ROȘU = iese mai târziu decât în planul de bază (terminată sau nu) · culoarea ei = încă nu e gata. La fel la milestone-uri."
+          <button class="btn btn-sm lpsFrozenOk" onclick="mppToggleStatusMode()" title="${_mppStNota43(p)}"
             style="padding:3px 10px;border-radius:20px;transition:all .18s ease;${_mppStatusMode ? 'background:linear-gradient(135deg,#FEF2F2,#FEE2E2);border-color:#dc2626;color:#b91c1c;font-weight:700;box-shadow:0 1px 4px rgba(220,38,38,.18)' : 'opacity:.6'}"><i class="ti ti-traffic-lights"></i> Status activități</button>
           <button class="btn btn-sm lpsFrozenOk" onclick="mppReportOpen()" title="Raport pe perioadă — activități, echipe, utilaje, PPC"
             style="padding:3px 9px;border-color:#185FA5;color:#185FA5"><i class="ti ti-report-analytics" style="font-size:14px"></i> Raport</button>`;
