@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v941</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v942</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -13052,7 +13052,12 @@ function _mppStPeps34(p) {
 //   neterm (cerută până la T, negata) · inainte (cerută înaintea primului PEP și neevaluată de nimeni — se arată separat) ·
 //   viitor (cerută după T) · nouaTerm / noua (nu e în planul de bază). Cauza celor cu roșu: durat / pornit / neev.
 function _mppStFel34(P, d) {
-  const s = d.s, fin = s.terminata ? s.r1 : '', gata = !!fin && fin <= P.T, o = { fin, gata, cat: '', cauza: '', nd: 0, zS: 0, zI: 0, zM: 0 };
+  // v942 (Dan, 23.12: „da, fă v942”): ziua bifată „Done — în avans” se socotește la sfârșitul PEP-ului ședinței în care s-a pus bifa, ca în fereastra de istoric (v941).
+  //   Finishul = cea mai târzie dintre zilele lucrate, luate așa; avB = finishul a ieșit mai devreme doar prin bifa de avans.
+  const s = d.s; let fin = s.terminata ? s.r1 : '', avB = false;
+  if (fin && Object.keys(s.st).some(z => s.st[z] === 'av')) { let A = null; try { A = d.av || _istAvans41(d); } catch (e) { A = null; }
+    if (A && A.av.length) { const zl = Object.keys(s.st).filter(z => s.st[z] !== 'nd').map(z => A.ses[z] ? A.ses[z].endIso : z).sort(), f2 = zl[zl.length - 1]; if (f2 && f2 < fin) { fin = f2; avB = true; } } }
+  const gata = !!fin && fin <= P.T, o = { fin, gata, avB, cat: '', cauza: '', nd: 0, zS: 0, zI: 0, zM: 0 };
   Object.keys(s.st).forEach(z => { if (s.st[z] === 'nd') o.nd++; });
   if (!d.b || !d.be) { o.cat = gata ? 'nouaTerm' : 'noua'; return o; }
   if (gata) { const gf = P.gal(fin), gc = P.gal(d.be); o.cat = gf === gc ? 'laTimp' : gf < gc ? 'avans' : 'tarziu'; }
@@ -13103,7 +13108,7 @@ function _mppStatus32(p) {
       if (!d) return;
       const x = { term: !!d.s.terminata, rosu: !!d.b && d.dF > 0 };
       // v934: cu cel puțin un PEP închis, roșul e pe PEP-uri — terminată într-un PEP mai târziu decât cel cerut, sau cerută și negata
-      if (out.P) { const f = _mppStFel34(out.P, d); x.fin = f.fin; x.gata = f.gata; x.cat = f.cat; x.cauza = f.cauza; x.rosu = f.cat === 'tarziu' || f.cat === 'neterm';
+      if (out.P) { const f = _mppStFel34(out.P, d); x.fin = f.fin; x.gata = f.gata; x.avB = f.avB; x.cat = f.cat; x.cauza = f.cauza; x.rosu = f.cat === 'tarziu' || f.cat === 'neterm';
         x.k = y.key; x.anc = y.id || ''; x.it = y.it; x.zb = d.zb.length; x.l = d.u.l; x.ram = d.s.ramase.length; x.nd = f.nd; x.dS = d.dS; x.dF = d.dF; x.be = d.be || ''; x.inc = !!d.inceputa; x.zS = f.zS; x.zI = f.zI; x.zM = f.zM;   // v936: pentru rândurile listelor · v937: zilele fiecărei cauze
         out.L.push(x); }
       out.key[y.key] = x; if (y.id) out.id[y.id] = x;
@@ -13227,7 +13232,7 @@ function mppStLista36(ce, inapoi) {
   const gn = iso => { const e = P.peps.find(q => iso >= q.a && iso <= q.b); return e ? 'PEP ' + e.nr : 'săpt. ' + zi(P.gal(iso)); };
   // v937: rândul scrie TOATE cauzele activității (startul, întreruperea, zilele de lucru), oricare ar fi lista în care e numărată
   const lucru = x => { const m = x.l + x.ram; return (!m ? 'nelucrată' : x.zM ? n(m) + ' de lucru în loc de ' + x.zb : m === x.zb ? n(m) + ' de lucru, ca în plan' : n(m) + ' de lucru (' + n(x.zb) + ' în plan)') + (x.cat === 'neterm' && x.l && x.ram ? ', mai ' + (x.ram === 1 ? 'e 1' : 'sunt ' + x.ram) + ' de făcut' : ''); };
-  const ceS = x => ce === 'avans' ? 'gata cu ' + n(-x.dF) + ' mai devreme' : [x.zS ? (x.inc ? 'a pornit cu ' : 'pornește cu ') + n(x.zS) + ' mai târziu' : '', x.zI ? 'întreruptă ' + n(x.zI) : '', !x.zI && x.nd ? n(x.nd) + ' Not done' + (x.inc ? ' înainte să înceapă' : '') : '', lucru(x)].filter(Boolean).join(' · ');
+  const ceS = x => ce === 'avans' ? (x.avB && x.dF >= 0 ? 'bifată „Done — în avans” în ședință' : 'gata cu ' + n(-x.dF) + ' mai devreme') : [x.zS ? (x.inc ? 'a pornit cu ' : 'pornește cu ') + n(x.zS) + ' mai târziu' : '', x.zI ? 'întreruptă ' + n(x.zI) : '', !x.zI && x.nd ? n(x.nd) + ' Not done' + (x.inc ? ' înainte să înceapă' : '') : '', lucru(x)].filter(Boolean).join(' · ');
   const unde = x => 'cerută în ' + gn(x.be) + ' · ' + (x.cat === 'neterm' ? 'neterminată' : 'terminată în ' + gn(x.fin));
   // doar în „Top întârzieri”: zilele de întârziere în dreapta și „împinge N succesori”
   const zile = x => ce !== 'top' ? '' : `<span class="mppStZile38" style="flex:none;min-width:74px;text-align:right;font-size:13px;font-weight:700;white-space:nowrap;color:${x.dF > 0 ? '#b91c1c' : 'var(--text3)'}">${x.dF > 0 ? '+' + n(x.dF) : x.cauza === 'neev' ? 'neevaluată' : x.nd ? 'nereprogramată' : '—'}</span>`;
