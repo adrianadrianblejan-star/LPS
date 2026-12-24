@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v946</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v947</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -27211,6 +27211,9 @@ function sqaSaveMsModal() {
   // REPROGRAMAREA resetează evaluarea (decizie: promisiune nouă = neevaluată):
   // dacă milestone-ul editat își schimbă celula (data l-a mutat), statusul cade.
   if (editIdx >= 0 && document.getElementById('sqaMsKey').value !== key) { delete newMs.status; delete newMs.reason; }
+  // v947 (Dan, 24.12 — „Da, fă v947"): milestone-ul Not done care primește zi nouă din fișă devine din nou neconfirmat și când ziua nouă e în
+  // aceeași săptămână (până acum evaluarea cădea doar când rombul schimba săptămâna, deci rămânea „Not done" pe o zi care încă n-a venit).
+  if (_oldMsRef && _oldMsRef.status === 'notdone' && _evSt === 'notdone' && _oldMsRef.date && newMs.date && newMs.date !== _oldMsRef.date) { delete newMs.status; delete newMs.reason; }
   // v584: planul initial + jurnalul + starea "neindeplinit" supravietuiesc editarii
   if (_oldMsRef) {
     if (_oldMsRef.promisD) newMs.promisD = _oldMsRef.promisD;
