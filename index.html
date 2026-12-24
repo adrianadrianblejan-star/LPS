@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v944</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v945</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -13079,7 +13079,7 @@ function _mppStFel34(P, d) {
 //   conturul roșu e pe PEP-uri (din v934); altfel a rămas pe zile (v932). Milestone-urile sunt pe zile în ambele cazuri.
 function _mppStNota43(p) {
   let pe = null; try { const bz = mppPlanRev(p), act = activeMppRev(p); pe = (bz && act && bz !== act) ? _mppStPeps34(p) : null; } catch (e) { pe = null; }
-  return pe ? 'Status activități: GRI = terminată · CONTUR ROȘU = nu s-a terminat în PEP-ul în care o cerea planul de bază (terminată mai târziu sau încă neterminată) · culoarea ei = încă nu e gata. La milestone-uri: gri = confirmat, contur roșu = data e mai târziu decât în planul de bază.'
+  return pe ? 'Status activități: GRI = terminată · CONTUR ROȘU = nu s-a terminat în PEP-ul în care o cerea planul de bază (terminată mai târziu sau încă neterminată) · culoarea ei = încă nu e gata. La fel la milestone-uri.'
     : 'Status activități: GRI = terminată · CONTUR ROȘU = iese mai târziu decât în planul de bază (terminată sau nu) · culoarea ei = încă nu e gata. La fel la milestone-uri.';
 }
 let _mppStPer34 = 'pep';   // perioada aleasă în panou: 'pep' (ultimul PEP închis) · 'luna' (PEP-urile închise care încap întregi în ultimele 30 de zile) · 'tot'
@@ -13126,10 +13126,16 @@ function _mppStatus32(p) {
     });
   } catch (e) {} finally { _cmpMemo32 = null; }
   // milestone-urile: confirmat = gri · data de azi mai târziu decât în planul de bază = contur roșu
+  //   v945 (Dan, 23.12: „vreau să ții cont de regulile de la activități, să le aplici și la milestone-uri"): cu cel puțin un PEP închis, roșul e pe PEP-uri, ca la activități —
+  //   confirmat într-un PEP de după cel cerut de planul de bază (tarziu) sau cerut până la ultimul PEP închis și neconfirmat (neterm); cel cerut înaintea primului PEP și neevaluat (inainte) nu are roșu
   try {
     const lista = rv => { const o = []; Object.values((rv && (rv.data || (rv === act ? p.sqa : null)) || {}).milestones || {}).forEach(v => (Array.isArray(v) ? v : [v]).forEach(m => { if (m && m._id) o.push(m); })); return o; };
     const inBaza = {}; if (out.baza) lista(bz).forEach(m => { inBaza[m._id] = m; });
-    lista(act).forEach(m => { const b = inBaza[m._id]; out.ms[m._id] = { conf: m.status === 'done', rosu: !!(b && b.date && m.date && m.date > b.date) }; });
+    lista(act).forEach(m => { const b = inBaza[m._id], o = { conf: m.status === 'done', rosu: !!(b && b.date && m.date && m.date > b.date) };
+      if (out.P && b && b.date) { const P = out.P, gata = o.conf && !!m.date && m.date <= P.T, gm = gata ? P.gal(m.date) : '', gb = P.gal(b.date);
+        o.cat = gata ? (gm === gb ? 'laTimp' : gm < gb ? 'avans' : 'tarziu') : b.date <= P.T ? ((b.date < P.prim && !m.status) ? 'inainte' : 'neterm') : 'viitor';
+        o.rosu = o.cat === 'tarziu' || o.cat === 'neterm'; }
+      out.ms[m._id] = o; });
   } catch (e) {}
   return out;
 }
@@ -21621,7 +21627,7 @@ function sqaMsHTML(msList, key) {
       ondblclick="event.stopPropagation();sqaOpenMs('${key}',${idx})"
       oncontextmenu="sqaMsCtx(event,'${key}',${idx})">
       <div style="position:relative;width:${MS_SIZE}px;height:${MS_SIZE}px;display:flex;align-items:center;justify-content:center;pointer-events:none">${_evBadge}${_grpBadge}${_fixBadge}${_rpzBadge}
-        <div class="${_lateCls594.trim()}" style="width:${MS_SIZE-Math.round(8*_sqaZoom)}px;height:${MS_SIZE-Math.round(8*_sqaZoom)}px;background:${color};transform:rotate(45deg);border-radius:3px;${_lateRing || (_late ? '' : 'box-shadow:0 2px 8px rgba(0,0,0,.25)')}${(_st32m && _st32m.rosu) ? 'outline:2.5px solid #dc2626;outline-offset:1.5px;' : ''}"></div>
+        <div class="${_lateCls594.trim()}" style="width:${MS_SIZE-Math.round(8*_sqaZoom)}px;height:${MS_SIZE-Math.round(8*_sqaZoom)}px;background:${color};transform:rotate(45deg);border-radius:3px;${_lateRing || (_late ? '' : 'box-shadow:0 2px 8px rgba(0,0,0,.25)')}${(_st32m && _st32m.rosu) ? ';outline:2.5px solid #dc2626;outline-offset:1.5px;' : ''}"></div>
         <div style="position:absolute;font-size:${msFont}px;font-weight:700;color:${txt};text-align:center;width:${MS_SIZE-Math.round(14*_sqaZoom)}px;line-height:1.1;overflow:hidden;z-index:1">${(ms.desc||ms.trade||'').slice(0,10)}</div>
         ${(ms.actions && ms.actions.length > 0) ? (() => {   // v805: semafor + click → Action Plan
           let sm5 = { late: 0, open: 0, done: 0, tot: 0 }; try { sm5 = _lpsApSem05(p, _lpsApIdxMs05(p, key, idx)); } catch (e5) {}
