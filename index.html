@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v943</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v944</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -30752,7 +30752,7 @@ function mppRepGotoAct(anc) {
         toast('Activitatea nu e vizibilă pe grid — probabil e pe un rând orfan. Recupereaz-o din fereastra „Activități invizibile" (reapare la redeschiderea proiectului).', 5200);
         return;
       }
-      el.style.outline = ''; el.style.outlineOffset = '';
+      { const o44 = el._outl44 || ['', '']; el.style.outline = o44[0]; el.style.outlineOffset = o44[1]; }   // v944: înapoi conturul dinainte de salt, nu gol
       document.querySelectorAll('.sqa-cell-highlight').forEach(n => n.classList.remove('sqa-cell-highlight'));
       el.classList.add('sqa-cell-highlight');
       setTimeout(() => el.classList.remove('sqa-cell-highlight'), 5300);
@@ -32474,7 +32474,10 @@ function sqaDepChainReveal(ancs) {
       el.scrollIntoView({ block: 'center', inline: 'center' });
       const _mir9 = document.getElementById('sqaScrollMirror');
       if (_mir9) _mir9.scrollLeft = outer.scrollLeft;
-      (ancs || []).forEach(anc2 => { const e2 = document.querySelector(`[data-anc="${anc2}"]`); if (e2) { e2.style.outline = '3px solid #F59E0B'; e2.style.outlineOffset = '2px'; setTimeout(() => { e2.style.outline = ''; e2.style.outlineOffset = ''; }, 2600); } });
+      (ancs || []).forEach(anc2 => { const e2 = document.querySelector(`[data-anc="${anc2}"]`); if (e2) {
+        // v944: conturul pe care îl avea activitatea (roșul de la „Status activități") se ține minte și se pune la loc, nu se șterge
+        const o44 = e2._outl44 || (e2._outl44 = [e2.style.outline, e2.style.outlineOffset]);
+        e2.style.outline = '3px solid #F59E0B'; e2.style.outlineOffset = '2px'; setTimeout(() => { e2.style.outline = o44[0]; e2.style.outlineOffset = o44[1]; }, 2600); } });
     }
   }, 150);
 }
