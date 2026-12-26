@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v947</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v948</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -9582,6 +9582,20 @@ function mppOpenHistory(key, viu36, lista36) {   // v936: deschis dintr-o listă
 // Aceeași formă ca fereastra „Istoricul activității": trei căsuțe, desenul pe zile cu PEP-urile, tabelul „Pe PEP-uri", rândurile „De ce" / „Stare", povestea pe ședințe.
 // Doar CITEȘTE planul. Roșul verdictului („Față de plan") e cel al conturului roșu de pe grid (_mppStatus32 → ms[id]): roșu aici = roșu acolo.
 // Confirmat în avans = bifat Done într-o zi dinaintea zilei lui, în ședința unui PEP de dinaintea celui în care îi cade ziua (PEP-ul ședinței = cel în care cade ziua bifei, altfel ultimul încheiat înaintea ei).
+// v948 (Dan, 26.12 — „Da, fă v948"): milestone CONFIRMAT ÎN AVANS = bifat Done într-o zi dinaintea zilei lui, în ședința unui PEP de dinaintea
+// celui în care îi cade ziua (PEP-ul ședinței = cel în care cade ziua bifei, altfel ultimul încheiat înaintea ei). Întoarce PEP-ul ședinței
+// ({nr, a, b}) sau null. O singură regulă pentru fereastra „Istoricul milestone-ului" și pentru bulina albastră de pe romb, pe grid.
+function _msAvans48(p, m) {
+  if (!p || !m || m.status !== 'done' || !m.date) return null;
+  const dn = (Array.isArray(m.hist) ? m.hist : []).filter(h => h && !h.cp && h.tip === 'done').pop(), t = dn ? dn.t || '' : '';
+  if (!t || t >= m.date) return null;
+  const peps = (p.pepList || []).filter(e => e && e.startIso && e.endIso).map(e => ({ nr: +e.nr, a: e.startIso, b: e.endIso })).sort((x, y) => x.a < y.a ? -1 : 1);
+  if (!peps.length) return null;
+  const pe = iso => peps.find(z => iso >= z.a && iso <= z.b) || null;
+  const loc = z => { const e = pe(z); if (e) return e.nr; if (z < peps[0].a) return 0; if (z > peps[peps.length - 1].b) return 99; return peps.filter(q => q.b < z).pop().nr + .5; };
+  const sC = pe(t) || peps.filter(q => q.b < t).pop() || null;
+  return sC && loc(m.date) > sC.nr ? sC : null;
+}
 function _istMsDate46(p, id) {
   const bz = mppPlanRev(p), act = activeMppRev(p);
   const lista = rv => { const o = []; Object.values((rv && (rv.data || (rv === act ? p.sqa : null)) || {}).milestones || {}).forEach(v => (Array.isArray(v) ? v : [v]).forEach(m => { if (m && m._id) o.push(m); })); return o; };
@@ -9602,7 +9616,7 @@ function _istMsDate46(p, id) {
   if (m.status === 'notdone' && !nd.some(q => q.zi === m.date)) nd.push({ t: '', zi: m.date, motiv: m.reason || '' });   // Not done fără rând în jurnal
   const mut = hist.filter(h => (h.tip === 'f9' || h.tip === 'manual' || h.tip === 'legaturi') && h.de && h.la && h.de !== h.la).map(h => ({ t: h.t || '', tip: h.tip, de: h.de, la: h.la }));
   const dn = conf ? hist.filter(h => h.tip === 'done').pop() : null, tDone = dn ? dn.t || '' : '';
-  const sC = conf && tDone && tDone < m.date ? ses(tDone) : null, avS = sC && loc(m.date) > sC.nr ? sC : null;
+  const avS = _msAvans48(p, m);   // v948: aceeași regulă ca semnul de pe romb
   let S = null; try { S = _mppStatus32(p).ms[id] || null; } catch (e) { S = null; }
   const zile = bd ? _cmpWorkDaysBetween(_istD24(bd), _istD24(m.date), _sqaItemWorkDays(p, null)) : 0;
   const d = { p, m, id, bd, areBaza, peps, P, inchis, pe, loc, undeP, ses, hist, conf, azi, nd, mut, tDone, avS, S, zile, rosu: !!(S && S.rosu), cat: (S && S.cat) || '' };
@@ -21851,8 +21865,10 @@ function sqaMsHTML(msList, key) {
       : '';
     const _lateRing = _miss584 && !_late ? 'box-shadow:0 0 0 2.5px #DC2626, 0 2px 8px rgba(220,38,38,.35);' : '';
     const _lateCls594 = _late ? ' sqa-fixed-late' : '';   // v594: respiratia alarmei
+    // v948: milestone-ul confirmat în avans are bulina albastră ▶▶, ca ziua bifată „Done — în avans" la activități
+    const _av48 = ms.status === 'done' && typeof _msAvans48 === 'function' ? _msAvans48(p, ms) : null;
     const _evBadge = ms.status === 'done'
-      ? `<span style="position:absolute;top:-3px;right:-3px;z-index:4;width:14px;height:14px;border-radius:50%;background:#16a34a;color:white;display:flex;align-items:center;justify-content:center;font-size:9px;pointer-events:none;border:1.5px solid white"><i class="ti ti-check"></i></span>`
+      ? `<span${_av48 ? ' data-av48="' + _av48.nr + '"' : ''} style="position:absolute;top:-3px;right:-3px;z-index:4;width:14px;height:14px;border-radius:50%;background:${_av48 ? '#185FA5' : '#16a34a'};color:white;display:flex;align-items:center;justify-content:center;font-size:${_av48 ? 8 : 9}px;pointer-events:none;border:1.5px solid white"><i class="ti ${_av48 ? 'ti-player-track-next' : 'ti-check'}"></i></span>`
       : ms.status === 'notdone'
         ? `<span title="${_sqaEsc(ms.reason || '')}" style="position:absolute;top:-3px;right:-3px;z-index:4;width:14px;height:14px;border-radius:50%;background:#dc2626;color:white;display:flex;align-items:center;justify-content:center;font-size:9px;pointer-events:none;border:1.5px solid white"><i class="ti ti-x"></i></span>`
         : '';
