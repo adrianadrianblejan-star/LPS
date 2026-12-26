@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v951</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v952</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -23343,7 +23343,7 @@ function _sqaTipHtmlMs(ms, p) {
   if (ms.desc) rows.push(['Descriere', ms.desc]);
   if (ms.date) {
     const d = new Date(ms.date);
-    if (!isNaN(d)) rows.push(['Dată fixă', _sqaRevDate ? _sqaRevDate(ms.date) : (d.getDate() + ' ' + ['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'][d.getMonth()] + ' ' + String(d.getFullYear()).slice(2))]);
+    if (!isNaN(d)) rows.push([ms.fixed ? 'Dată fixă' : 'Dată', _sqaRevDate ? _sqaRevDate(ms.date) : (d.getDate() + ' ' + ['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'][d.getMonth()] + ' ' + String(d.getFullYear()).slice(2))]);   // v952: „Dată fixă" doar la milestone-ul cu bifa „Dată contractuală (FIXĂ)"; la celelalte „Dată"
   }
   if (ms.responsible) rows.push(['Responsabil', ms.responsible]);
   if (ms.fixed) rows.push(['Tip dată', (ms._lateZl > 0 ? '📌 contractuală (FIXĂ) — <b style="color:#DC2626">după promisiune cu ' + ms._lateZl + ' z.l.</b>' : '📌 contractuală (FIXĂ) — la timp față de promisiune') + `<br><span onclick="lpsRepromCal('${ms._id}')" style="cursor:pointer;color:#185FA5;font-weight:700;text-decoration:underline dotted" title="Alege noua dată din calendar">📅 Re-promite pe altă dată…</span>` + (ms._lateZl > 0 ? ` &nbsp;<span onclick="lpsRepromHere('${ms._id}')" style="cursor:pointer;color:#047857;font-weight:700;text-decoration:underline dotted" title="Accept data de acum ca promisiune nouă — alarma se stinge, re-promiterea intră în jurnal">✓ Confirmă data curentă</span>` : '')]);
