@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v949</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v950</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -21808,7 +21808,10 @@ function sqaMsHTML(msList, key) {
   if (!Array.isArray(msList)) msList = [msList];
   const {CW, RH} = SQA;
   const p = state.currentProject;
-  const MS_SIZE = Math.round(44 * _sqaZoom); // scales with zoom like activities
+  // v950 (Dan, 26.12 — „Da, fă v950"): în MPP, la mărit, rândurile cresc foarte puțin (sqaApplyZoom), deci rombul crește cât RÂNDUL lui, ca activitățile,
+  // nu cât coloanele (până acum 44 px × mărimea: la 175% jumătate din romb trecea în rândul de deasupra și era acoperită). La 100% și mai mic: ca înainte.
+  const _zr50 = (_sqaMode === 'mpp' && _sqaZoom > 1) ? SQA.RH / SQA_BASE.RH : _sqaZoom;
+  const MS_SIZE = Math.round(44 * _zr50);
   const SPACING = Math.round(48 * _sqaZoom); // spacing between milestones
 
   // v396: pozitia fiecarui romb vine DOAR din ziua lui (sau din ancora, in SQA).
@@ -21841,7 +21844,7 @@ function sqaMsHTML(msList, key) {
     const _fanY = en.fan * Math.max(3, Math.round(4 * _sqaZoom));
     const offsetX = 0;
     const zIdx = 31 + en.fan;
-    const msFont = Math.max(6, Math.round(8 * _sqaZoom));
+    const msFont = Math.max(6, Math.round(8 * _zr50));
     const _grpBadge = (en.gn > 1 && en.fan === en.gn - 1)
       ? `<span title="${en.gn} milestone-uri pe aceeași zi — click pentru listă" style="position:absolute;bottom:-3px;right:-5px;z-index:5;min-width:15px;height:15px;border-radius:8px;background:#1F2937;color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 3px;border:1.5px solid white;pointer-events:none">${en.gn}</span>`
       : '';
@@ -21873,15 +21876,16 @@ function sqaMsHTML(msList, key) {
       : ms.status === 'notdone'
         ? `<span title="${_sqaEsc(ms.reason || '')}" style="position:absolute;top:5px;right:-3px;z-index:4;width:14px;height:14px;border-radius:50%;background:#dc2626;color:white;display:flex;align-items:center;justify-content:center;font-size:9px;pointer-events:none;border:1.5px solid white"><i class="ti ti-x"></i></span>`
         : '';
+    // v950: rombul stă cu vârful de sus în rândul lui (max(…) îl ține sub marginea de sus a rândului; înainte ieșea 8 px la 100%)
     return `<div class="sqaMsItem" data-key="${key}" data-idx="${idx}" data-anc="${ms._id||''}"
-      style="position:absolute;left:${lx};top:calc(75% - ${MS_SIZE + _fanY}px);width:${MS_SIZE}px;height:${MS_SIZE}px;z-index:${zIdx};cursor:grab"
+      style="position:absolute;left:${lx};top:calc(max(${Math.ceil(4 * _zr50)}px, 75% - ${MS_SIZE}px) - ${_fanY}px);width:${MS_SIZE}px;height:${MS_SIZE}px;z-index:${zIdx};cursor:grab"
       onmousedown="sqaMsMouseDown(event,'${key}',${idx})"
       onclick="event.stopPropagation();sqaMsClick(event,'${key}',${idx})"
       ondblclick="event.stopPropagation();sqaOpenMs('${key}',${idx})"
       oncontextmenu="sqaMsCtx(event,'${key}',${idx})">
       <div style="position:relative;width:${MS_SIZE}px;height:${MS_SIZE}px;display:flex;align-items:center;justify-content:center;pointer-events:none">${_evBadge}${_grpBadge}${_fixBadge}${_rpzBadge}
-        <div class="${_lateCls594.trim()}" style="width:${MS_SIZE-Math.round(8*_sqaZoom)}px;height:${MS_SIZE-Math.round(8*_sqaZoom)}px;background:${color};transform:rotate(45deg);border-radius:3px;${_lateRing || (_late ? '' : 'box-shadow:0 2px 8px rgba(0,0,0,.25)')}${(_st32m && _st32m.rosu) ? ';outline:2.5px solid #dc2626;outline-offset:1.5px;' : ''}"></div>
-        <div style="position:absolute;font-size:${msFont}px;font-weight:700;color:${txt};text-align:center;width:${MS_SIZE-Math.round(14*_sqaZoom)}px;line-height:1.1;overflow:hidden;z-index:1">${(ms.desc||ms.trade||'').slice(0,10)}</div>
+        <div class="${_lateCls594.trim()}" style="width:${MS_SIZE-Math.round(8*_zr50)}px;height:${MS_SIZE-Math.round(8*_zr50)}px;background:${color};transform:rotate(45deg);border-radius:3px;${_lateRing || (_late ? '' : 'box-shadow:0 2px 8px rgba(0,0,0,.25)')}${(_st32m && _st32m.rosu) ? ';outline:2.5px solid #dc2626;outline-offset:1.5px;' : ''}"></div>
+        <div style="position:absolute;font-size:${msFont}px;font-weight:700;color:${txt};text-align:center;width:${MS_SIZE-Math.round(14*_zr50)}px;line-height:1.1;overflow:hidden;z-index:1">${(ms.desc||ms.trade||'').slice(0,10)}</div>
         ${(ms.actions && ms.actions.length > 0) ? (() => {   // v805: semafor + click → Action Plan
           let sm5 = { late: 0, open: 0, done: 0, tot: 0 }; try { sm5 = _lpsApSem05(p, _lpsApIdxMs05(p, key, idx)); } catch (e5) {}
           const bg5 = sm5.late ? 'background:linear-gradient(135deg,#EF4444,#B91C1C);' : (sm5.tot && !sm5.open ? 'background:linear-gradient(135deg,#22C55E,#15803D);' : '');
