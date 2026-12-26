@@ -1504,7 +1504,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v948</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v949</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -21867,10 +21867,11 @@ function sqaMsHTML(msList, key) {
     const _lateCls594 = _late ? ' sqa-fixed-late' : '';   // v594: respiratia alarmei
     // v948: milestone-ul confirmat în avans are bulina albastră ▶▶, ca ziua bifată „Done — în avans" la activități
     const _av48 = ms.status === 'done' && typeof _msAvans48 === 'function' ? _msAvans48(p, ms) : null;
+    // v949 (Dan, 26.12 — „Da, fă v949"): bulina de evaluare stă cu 8 px mai jos (top 5 px în loc de −3), ca să nu mai fie tăiată la jumătate de rândul de deasupra
     const _evBadge = ms.status === 'done'
-      ? `<span${_av48 ? ' data-av48="' + _av48.nr + '"' : ''} style="position:absolute;top:-3px;right:-3px;z-index:4;width:14px;height:14px;border-radius:50%;background:${_av48 ? '#185FA5' : '#16a34a'};color:white;display:flex;align-items:center;justify-content:center;font-size:${_av48 ? 8 : 9}px;pointer-events:none;border:1.5px solid white"><i class="ti ${_av48 ? 'ti-player-track-next' : 'ti-check'}"></i></span>`
+      ? `<span${_av48 ? ' data-av48="' + _av48.nr + '"' : ''} style="position:absolute;top:5px;right:-3px;z-index:4;width:14px;height:14px;border-radius:50%;background:${_av48 ? '#185FA5' : '#16a34a'};color:white;display:flex;align-items:center;justify-content:center;font-size:${_av48 ? 8 : 9}px;pointer-events:none;border:1.5px solid white"><i class="ti ${_av48 ? 'ti-player-track-next' : 'ti-check'}"></i></span>`
       : ms.status === 'notdone'
-        ? `<span title="${_sqaEsc(ms.reason || '')}" style="position:absolute;top:-3px;right:-3px;z-index:4;width:14px;height:14px;border-radius:50%;background:#dc2626;color:white;display:flex;align-items:center;justify-content:center;font-size:9px;pointer-events:none;border:1.5px solid white"><i class="ti ti-x"></i></span>`
+        ? `<span title="${_sqaEsc(ms.reason || '')}" style="position:absolute;top:5px;right:-3px;z-index:4;width:14px;height:14px;border-radius:50%;background:#dc2626;color:white;display:flex;align-items:center;justify-content:center;font-size:9px;pointer-events:none;border:1.5px solid white"><i class="ti ti-x"></i></span>`
         : '';
     return `<div class="sqaMsItem" data-key="${key}" data-idx="${idx}" data-anc="${ms._id||''}"
       style="position:absolute;left:${lx};top:calc(75% - ${MS_SIZE + _fanY}px);width:${MS_SIZE}px;height:${MS_SIZE}px;z-index:${zIdx};cursor:grab"
