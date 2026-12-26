@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v952</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v953</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -3734,6 +3734,29 @@ function _respTrades23(p, name) { const n = _nume23(name); return n ? (p.trades 
 function _respAduna23(p) { (p.trades || []).forEach(t => { const r = _tradeResp23(p, t); if (r) t.resp = r; }); }
 // după o salvare: oglinda de pe om urmează trade-urile
 function _respOglinda23(p) { (p.members || []).forEach(m => { const n = _nume23(m.name), t = n && (p.trades || []).find(x => _nume23(x.resp) === n); m.trade = t ? t.name : ''; }); }
+// v953: numele unui om corectat la 1.4 → pus în locul celui vechi în tot proiectul, acolo unde omul e ținut ca text:
+// câmpurile `responsible`, `resp`, `requestedBy` (activități, milestone-uri, sarcini zilnice, acțiuni, Action Plan, Risk Matrix,
+// planurile salvate și ședințele închise) și rândul lui de prezență („person:Nume"). 1.2 Trades și 1.4 rămân pe drumul din v923.
+function _respRedenumeste53(p, vechi, nou) {
+  const v = _nume23(vechi);
+  if (!p || !v || !nou) return 0;
+  let n = 0;
+  const vazut = new WeakSet();
+  const chei = o => { Object.keys(o).forEach(a => { if (a.startsWith('person:') && _nume23(a.slice(7)) === v && a !== 'person:' + nou) { if (o['person:' + nou] === undefined) o['person:' + nou] = o[a]; delete o[a]; n++; } }); };
+  const mergi = o => {
+    if (!o || typeof o !== 'object' || vazut.has(o)) return;
+    vazut.add(o);
+    if (Array.isArray(o)) { o.forEach(mergi); return; }
+    Object.keys(o).forEach(k => {
+      const x = o[k];
+      if (typeof x === 'string') { if ((k === 'responsible' || k === 'resp' || k === 'requestedBy') && x !== nou && _nume23(x) === v) { o[k] = nou; n++; } return; }
+      if ((k === 'attendance' || k === 'reps') && x && typeof x === 'object' && !Array.isArray(x)) chei(x);
+      mergi(x);
+    });
+  };
+  Object.keys(p).forEach(k => { if (k !== 'trades' && k !== 'members') mergi(p[k]); });
+  return n;
+}
 function saveTrade() {
   const name = document.getElementById('tr_name').value.trim();
   if (!name) { toast('Introduceți denumirea'); return; }
@@ -3929,11 +3952,15 @@ function saveMember() {
   const p = state.currentProject;
   if (!p.members) p.members = [];
   const idxVal = document.getElementById('mb_idx').value;
+  const vechi53 = (idxVal !== '' && p.members[parseInt(idxVal)]) ? String(p.members[parseInt(idxVal)].name || '').trim() : '';   // v953
   const member = { name, role: document.getElementById('mb_role').value, email: document.getElementById('mb_email').value, phone: document.getElementById('mb_phone').value, trade: '' };
   // v923: trade-urile bifate și numele corectat ajung la 1.2
   _respAduna23(p);
   if (idxVal !== '') p.members[parseInt(idxVal)] = member;
   else p.members.push(member);
+  // v953: numele corectat ajunge peste tot unde omul era scris (activități, milestone-uri, sarcini, acțiuni, Action Plan, Risk Matrix, prezență);
+  // nu și când alt om din listă poartă încă numele vechi
+  if (vechi53 && vechi53 !== name && !p.members.some((m, i) => i !== parseInt(idxVal) && m && _nume23(m.name) === _nume23(vechi53))) _respRedenumeste53(p, vechi53, name);
   const mutate = [];
   document.querySelectorAll('#mb_trades input[data-i]').forEach(cb => {
     const t = p.trades[+cb.dataset.i], era = cb.dataset.era === '1';
