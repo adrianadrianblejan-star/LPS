@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v953</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v954</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -12544,6 +12544,17 @@ function _lpsBackBanner06() {
 // v856: urechea „LIVE PEP". Apare cat sedinta e in desfasurare si esti pe alt ecran decat ea; un clic = inapoi la pasul din care ai plecat.
 function _lpsLiveOpen57() {   // sedinta in desfasurare a proiectului deschis (inceputa, neincheiata)
   const p = state.currentProject; if (!p || !Array.isArray(p.pepList)) return null;
+  // v954 (Dan, 28.12): cu doua sedinte deschise, butonul o arata pe cea in care lucrezi (ultima deschisa aleasa pe ecranul 4 PEP), nu pe prima din lista
+  try {
+    const d54 = p.pepList.filter(e => e && e.startedAt && (!e.finishedAt || e.unlocked === true));
+    if (d54.length > 1) {
+      const k54 = p.id || p.name;
+      const s54 = _pepSelIdx != null ? d54.find(e => e.nr === _pepSelIdx) : null;
+      if (s54) { window._lpsLiveNr54 = { k: k54, nr: s54.nr }; return s54; }
+      const m54 = window._lpsLiveNr54, t54 = (m54 && m54.k === k54) ? d54.find(e => e.nr === m54.nr) : null;
+      if (t54) return t54;
+    }
+  } catch (e54) { /* fara alegere tinuta minte: regula veche, de mai jos */ }
   return p.pepList.find(e => e && e.startedAt && !e.finishedAt) || p.pepList.find(e => e && e.startedAt && e.finishedAt && e.unlocked === true) || null;   // v881: si sedinta veche deblocata
 }
 function _lpsLiveShow56() {
