@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="lpsSpreProiecte56()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v957</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v958</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -36872,38 +36872,147 @@ function lpsDiagOpen() {
     </div>`);
 }
 
-// ═══ LEGENDA GRIDULUI: ce înseamnă fiecare iconiță și marcaj ═══
+// ═══ LEGENDA GRIDULUI: ce înseamnă fiecare semn ═══
+// v958 (Dan, 29.12 — „să pui acolo și o activitate și să arăți toate semnele de pe activitate… plus detalierea legendei cum e acum,
+// dar adusă la zi cu tot ce am mai implementat"; „să explici și ce înseamnă legături (negre, aceeași culoare, curbe, în unghi drept)"):
+// 1. o activitate desenată, cu semnele numerotate + lista lor · 2. culorile de la „Status activități" · 3. milestone-ul · 4. legăturile · 5. fundaluri, linii, gesturi.
+// Desenele imită gridul (aceleași culori și forme ca în 46_grid_sarcini_evaluare.js / 60_legaturi_desen.js); un semn nou pe grid se adaugă și aici.
 function lpsLegendOpen() {
-  const R = (ic, t, d) => `<div style="display:flex;gap:11px;padding:7px 4px;border-bottom:.5px solid var(--border);align-items:center">
-      <span style="width:30px;flex-shrink:0;text-align:center;font-size:15px">${ic}</span>
-      <div style="flex:1;min-width:0"><b style="font-size:12px">${t}</b><div style="font-size:11px;color:var(--text3)">${d}</div></div></div>`;
+  const NR = n => `<span class="lg58n">${n}</span>`;
+  const R = (n, ic, t, d) => `<div class="lg58r"${n ? ` data-nr58="${n}"` : ''}>${n ? NR(n) : ''}<span class="lg58i">${ic}</span><div style="flex:1;min-width:0"><b>${t}</b><div class="lg58d">${d}</div></div></div>`;
+  const H = (t, first) => `<div class="lg58h"${first ? ' style="border-top:none;padding-top:0;margin-top:0"' : ''}>${t}</div>`;
+  const B = (ic, bg, fs) => `<i class="ti ${ic}" style="font-size:${fs || 10}px;color:#fff;background:${bg};border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1"></i>`;
+  // ── desenul activității: 10 zile ──
+  const W = 58, TH = 20, BH = 44, X0 = 64, Y0 = 56, N = 10, C = '#FBBA00';
+  const HS = 'background:repeating-linear-gradient(45deg,transparent,transparent 4px,rgba(120,113,108,.22) 4px,rgba(120,113,108,.22) 6px),#fff';
+  const XX = `<svg viewBox="0 0 58 44" style="position:absolute;inset:0;width:100%;height:100%"><line x1="5" y1="5" x2="53" y2="39" stroke="#dc2626" stroke-width="2.4" opacity=".8"/><line x1="53" y1="5" x2="5" y2="39" stroke="#dc2626" stroke-width="2.4" opacity=".8"/></svg>`;
+  const TR = (ic, bg) => `<span style="position:absolute;top:3px;right:3px;z-index:2;display:flex">${B(ic, bg)}</span>`;
+  const Z = (i, inner, st) => `<div style="position:absolute;top:0;left:${i * W}px;width:${W - 1}px;height:${BH}px;border-right:1px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:${C};${st || ''}">${inner || ''}</div>`;
+  const PL = '<span style="font-size:11px;color:#1A1A18;opacity:.35">+</span>';
+  const zile = [
+    Z(0, TR('ti-check', '#16a34a')), Z(1, TR('ti-check', '#16a34a')), Z(2, TR('ti-player-track-next', '#185FA5', 9)), Z(3, XX), Z(4, XX + TR('ti-refresh', '#dc2626')),
+    Z(5, '<i class="ti ti-ban" style="font-size:14px;color:rgba(87,83,78,.6)"></i>', HS), Z(6, '<i class="ti ti-arrow-right-circle" style="font-size:14px;color:rgba(87,83,78,.5)"></i>', HS), Z(7, PL),
+    Z(8, '<span style="position:absolute;inset:0;box-sizing:border-box;border:3px solid #d97706;box-shadow:inset 0 0 0 1px #fff"></span><span style="position:absolute;top:3px;right:3px;min-width:13px;height:13px;line-height:13px;border-radius:8px;background:#fff;border:1.5px solid #d97706;color:#92400e;font-size:10px;font-weight:900;text-align:center">?</span>'), Z(9, PL)
+  ].join('');
+  const yB = Y0 + TH + BH;   // marginea de jos a activității
+  const sub = (n, i) => `<i class="lg58l" style="left:${X0 + i * W + W / 2}px;top:${yB + 3}px;height:16px"></i><span class="lg58n" style="position:absolute;left:${X0 + i * W + W / 2 - 9}px;top:${yB + 20}px">${n}</span>`;
+  const pe = (n, x, y) => `<span class="lg58n" style="position:absolute;left:${x}px;top:${y}px">${n}</span>`;
+  const desen = `<div class="lg58scr"><div id="lg58Act" style="position:relative;width:${X0 + N * W + 70}px;height:${yB + 48}px;margin:0 auto">
+      <div style="position:absolute;left:${X0}px;top:${Y0}px;width:${N * W}px;height:${TH + BH}px">
+        <div style="height:${TH}px;background-color:${C};background-image:linear-gradient(rgba(0,0,0,.08),rgba(0,0,0,.08));border-bottom:1px solid rgba(0,0,0,.12);border-radius:5px 5px 0 0;font-size:11px;font-weight:700;color:#1A1A18;line-height:${TH}px;padding:0 8px 0 54px;white-space:nowrap;overflow:hidden;box-sizing:border-box">Sapatura la fundatii · Săpătură fundație</div>
+        <div style="position:relative;height:${BH}px">${zile}</div>
+        <span style="position:absolute;left:0;top:0;width:7px;height:100%;background:rgba(0,0,0,.18);border-radius:5px 0 0 5px"></span>
+        <span style="position:absolute;right:0;top:0;width:7px;height:100%;background:rgba(0,0,0,.18);border-radius:0 5px 5px 0"></span>
+        <span style="position:absolute;top:-8px;left:-8px;min-width:18px;height:18px;padding:0 5px;background:linear-gradient(135deg,#EF4444,#B91C1C);color:#fff;border-radius:9px;font-size:10px;font-weight:800;display:flex;align-items:center;gap:2px;box-shadow:0 0 0 1.5px #fff;z-index:3"><i class="ti ti-checklist" style="font-size:9px"></i> 2</span>
+        <span style="position:absolute;top:-7px;left:30px;width:16px;height:16px;display:flex;align-items:center;justify-content:center;background:#B45309;color:#fff;border-radius:50%;font-size:9px;border:1.5px solid #fff;z-index:3"><i class="ti ti-users-group"></i></span>
+        <span style="position:absolute;top:2px;right:9px;min-width:15px;height:15px;display:flex;align-items:center;justify-content:center;background:#185FA5;border-radius:3px;font-size:9px;color:#fff;z-index:3"><i class="ti ti-pin-filled"></i></span>
+        <span style="position:absolute;bottom:-7px;left:${W + (W - 16) / 2}px;width:16px;height:16px;display:flex;align-items:center;justify-content:center;background:#0F2A44;border:1.5px solid #fff;border-radius:50%;font-size:11px;line-height:1;color:#fff;z-index:3">⚓</span>
+        <span style="position:absolute;left:-10px;bottom:-10px;width:18px;height:18px;border-radius:50%;background:#E07B00;border:2px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;box-sizing:border-box;z-index:4"><i class="ti ti-plus"></i></span>
+        <span style="position:absolute;right:-10px;bottom:-10px;width:18px;height:18px;border-radius:50%;background:#E07B00;border:2px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;box-sizing:border-box;z-index:4"><i class="ti ti-plus"></i></span>
+        <span style="position:absolute;top:-9px;left:${6 * W + 4}px;height:16px;display:inline-flex;align-items:center;padding:0 7px;border-radius:9px;background:#16A34A;color:#fff;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 0 0 1.5px #fff,0 1px 4px rgba(0,0,0,.3);z-index:5">→ Vi 27.11</span>
+      </div>
+      ${pe(12, X0 - 34, Y0 - 30)}${pe(13, X0 + 29, Y0 - 32)}${pe(1, X0 + 170, Y0 - 30)}<i class="lg58l" style="left:${X0 + 179}px;top:${Y0 - 12}px;height:12px"></i>
+      ${pe(16, X0 + 6 * W + 28, Y0 - 34)}${pe(11, X0 + N * W - 24, Y0 - 30)}<i class="lg58l" style="left:${X0 + N * W - 15}px;top:${Y0 - 12}px;height:13px"></i>
+      ${sub(2, 0)}${sub(10, 1)}${sub(3, 2)}${sub(4, 3)}${sub(5, 4)}${sub(6, 5)}${sub(7, 6)}${sub(8, 7)}${sub(9, 8)}
+      ${pe(14, X0 - 38, yB - 6)}${pe(14, X0 + N * W + 16, yB - 6)}${pe(15, X0 - 34, Y0 + 22)}${pe(15, X0 + N * W + 14, Y0 + 22)}
+    </div></div>
+    <div class="lg58d" style="margin:2px 2px 8px">Desenul adună toate semnele la un loc; pe grid, o activitate poartă doar o parte din ele.</div>`;
+  const mb = (st) => `<span style="display:inline-block;width:46px;height:18px;border-radius:4px;box-sizing:border-box;${st}"></span>`;
+  const semne = [
+    R(1, mb('background:' + C), 'Numele și culoarea', 'Banda de sus poartă numele; culoarea e a trade-ului activității.'),
+    R(2, B('ti-check', '#16a34a'), 'Zi făcută (Done)', 'Lucrul zilei a fost făcut. Ziua rămâne pe loc, nu se mai mută.'),
+    R(3, B('ti-player-track-next', '#185FA5', 9), 'Zi făcută în avans', 'Bifată „Done — în avans" în ședință: făcută înaintea zilei din plan.'),
+    R(4, '<span style="color:#dc2626;font-weight:800;font-size:17px;line-height:1">✗</span>', 'Zi nefăcută (Not done)', 'Nu s-a lucrat; motivul e în nota de la mouse. Intră în restanțe (4 PEP › 4.6 Backlog).'),
+    R(5, B('ti-refresh', '#dc2626'), 'Nefăcută și reprogramată', 'Ziua Not done a primit o zi nouă și a ieșit din restanțe; ✗ rămâne ca istorie.'),
+    R(6, '<i class="ti ti-ban" style="color:rgba(87,83,78,.7);font-size:16px"></i>', 'Zi scoasă din activitate', 'Zi în care nu se lucrează la activitatea asta. Un clic o pune la loc.'),
+    R(7, '<i class="ti ti-arrow-right-circle" style="color:rgba(87,83,78,.55);font-size:16px"></i>', 'Pauză rămasă din reprogramare', 'Golul lăsat de zilele mutate mai târziu. Nu intră în PPC.'),
+    R(8, '<span style="color:var(--text3);font-size:15px">+</span>', 'Zi fără nimic scris', 'Zi de lucru a activității, încă neevaluată. Un clic deschide ziua.'),
+    R(9, '<span style="display:inline-flex;width:24px;height:18px;align-items:center;justify-content:center;border:3px solid #d97706;background:' + C + ';box-sizing:border-box;font-weight:900;color:#92400e;font-size:11px">?</span>', 'Zi de evaluat în ședință', 'Contur gros și „?": zi din perioada analizată, neevaluată. Doar la 4 PEP › 4.3.'),
+    R(10, '<span style="display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;background:#0F2A44;border-radius:50%;font-size:11px;line-height:1;color:#fff">⚓</span>', 'Ancoră', '„Nu mai devreme de…": ziua aleasă de tine. Ștearsă (gri) când activitatea ar sta la fel și fără ea.'),
+    R(11, '<span style="display:inline-flex;gap:5px;align-items:center"><span style="display:inline-flex;width:15px;height:15px;align-items:center;justify-content:center;background:#185FA5;border-radius:3px;font-size:9px;color:#fff"><i class="ti ti-pin-filled"></i></span><span style="display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;background:#DC2626;border-radius:50%;font-size:9px;color:#fff"><i class="ti ti-pin-filled"></i></span></span>', 'Poziție fixă', 'Activitate promisă pe zilele ei. Roșu, rotund și pulsând: a întârziat față de promisiune.'),
+    R(12, '<span style="display:inline-flex;gap:4px;align-items:center"><span style="display:inline-flex;height:16px;padding:0 5px;align-items:center;gap:2px;background:linear-gradient(135deg,#EF4444,#B91C1C);color:#fff;border-radius:9px;font-size:10px;font-weight:800"><i class="ti ti-checklist" style="font-size:9px"></i>2</span><span style="display:inline-flex;height:16px;padding:0 5px;align-items:center;gap:2px;background:linear-gradient(135deg,#F59E0B,#D97706);color:#fff;border-radius:9px;font-size:10px;font-weight:800"><i class="ti ti-checklist" style="font-size:9px"></i>1</span></span>', 'Acțiuni în Action Plan', 'Câte acțiuni deschise are activitatea: roșu = cel puțin una întârziată, portocaliu = în lucru. Un clic duce la Action Plan.'),
+    R(13, '<span style="display:inline-flex;gap:5px;align-items:center"><span style="display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;background:#B45309;color:#fff;border-radius:50%;font-size:9px"><i class="ti ti-users-group"></i></span><span style="display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;background:#92400E;color:#fff;border-radius:50%;font-size:9px"><i class="ti ti-backhoe"></i></span></span>', 'Suprapunere de echipă sau de utilaj', 'Aceeași echipă (sau același utilaj) e pusă în aceleași zile și pe altă activitate. Un clic arată cu care.'),
+    R(14, '<span style="display:inline-flex;width:16px;height:16px;border-radius:50%;background:#E07B00;color:#fff;align-items:center;justify-content:center;font-size:10px"><i class="ti ti-plus"></i></span>', 'Punctele de legătură', 'Apar când ții mouse-ul pe activitate: tragi din cel din stânga spre predecesor, din cel din dreapta spre succesor.'),
+    R(15, '<span style="display:inline-block;width:6px;height:18px;background:rgba(0,0,0,.35);border-radius:2px"></span>', 'Marginile activității', 'Tragi de margine ca să lungești sau să scurtezi activitatea.'),
+    R(16, '<span style="display:inline-flex;flex-direction:column;gap:3px;align-items:center"><span style="display:inline-flex;height:15px;align-items:center;padding:0 5px;border-radius:8px;background:#16A34A;color:#fff;font-size:9px;font-weight:800;white-space:nowrap">→ Vi 27.11</span><span style="display:inline-flex;height:15px;align-items:center;padding:0 4px;border-radius:8px;background:#94A3B8;color:#fff;font-size:9px">⏳</span></span>', 'Ziua cerută de legătură', 'Pastila verde: un clic pune refacerea zilei ✗ pe ziua scrisă. Pastila gri ⏳: întâi trebuie reprogramat predecesorul.')
+  ].join('');
+  // ── milestone ──
+  const RB = (bg, cont, extra) => `<span style="position:relative;display:inline-block;width:40px;height:40px"><span style="position:absolute;left:7px;top:7px;width:26px;height:26px;background:${bg};transform:rotate(45deg);border-radius:3px;box-sizing:border-box;box-shadow:0 2px 6px rgba(0,0,0,.2);${cont || ''}"></span>${extra || ''}</span>`;
+  const BM = (ic, bg) => `<span style="position:absolute;top:2px;right:-3px;width:14px;height:14px;border-radius:50%;background:${bg};color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;border:1.5px solid #fff"><i class="ti ${ic}"></i></span>`;
+  const MC = '#FAFA00';
+  const ms = [
+    R(0, RB(MC), 'Milestone', 'Reper pe o singură zi (predare, control). Rombul are culoarea trade-ului lui.'),
+    R(0, RB(MC, '', BM('ti-check', '#16a34a')), 'Confirmat', 'Bulina verde ✓, în colțul din dreapta-sus.'),
+    R(0, RB(MC, '', BM('ti-player-track-next', '#185FA5')), 'Confirmat în avans', 'Bulina albastră ▶▶: confirmat într-o ședință dinaintea zilei lui.'),
+    R(0, RB(MC, '', BM('ti-x', '#dc2626')), 'Ratat (Not done)', 'Bulina roșie ✗. Rămâne în restanțe până primește o zi nouă.'),
+    R(0, RB(MC, 'outline:3px solid #d97706;outline-offset:1px', '<span style="position:absolute;top:-3px;right:-4px;min-width:13px;height:13px;line-height:13px;border-radius:8px;background:#fff;border:1.5px solid #d97706;color:#92400e;font-size:10px;font-weight:900;text-align:center">?</span>'), 'De confirmat în ședință', 'Contur gros și „?": milestone din perioada analizată, neconfirmat. Doar la 4 PEP › 4.3.'),
+    R(0, RB(MC, '', '<span style="position:absolute;top:2px;left:-3px;width:14px;height:14px;line-height:14px;border-radius:50%;background:linear-gradient(135deg,#EF4444,#B91C1C);color:#fff;font-size:9px;font-weight:800;text-align:center;box-shadow:0 0 0 1.5px #fff">2</span>'), 'Acțiuni', 'Numărul de acțiuni, în colțul din stânga-sus: roșu = una e întârziată, portocaliu = în lucru.'),
+    R(0, RB(MC, '', '<span style="position:absolute;bottom:-1px;left:-4px;width:15px;height:15px;border-radius:50%;background:#1F2937;color:#fff;font-size:9px;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff"><i class="ti ti-pin"></i></span>'), 'Dată contractuală (fixă)', 'Bulina neagră cu pioneză, în stânga-jos: căsuța „📌 Dată contractuală (FIXĂ)" e bifată în fișa milestone-ului.'),
+    R(0, RB('#a8a49c', 'box-shadow:0 0 0 2.5px #DC2626'), 'Gri și contur roșu', 'Cu „Status activități" aprins: aceeași regulă ca la activități.')
+  ].join('');
+  // ── legături ──
+  const bar = (x, y, c) => `<rect x="${x}" y="${y}" width="32" height="11" rx="3" fill="${c}"/>`;
+  const ar = (x, y, c) => `<path d="M ${x - 7} ${y - 4} L ${x} ${y} L ${x - 7} ${y + 4} Z" fill="${c}"/>`;
+  const SV = inner => `<svg viewBox="0 0 116 44" width="116" height="44" style="display:block">${inner}</svg>`;
+  const chip = (x, y, t, neg) => `<rect x="${x - 17}" y="${y - 7}" width="34" height="13" rx="5" fill="${neg ? '#FFF7ED' : '#fff'}" stroke="${neg ? '#F59E0B' : '#94A3B8'}" stroke-width="1.1"/><text x="${x}" y="${y + 3}" font-size="8.5" text-anchor="middle" fill="${neg ? '#B45309' : '#334155'}" font-weight="${neg ? 800 : 600}">${t}</text>`;
+  const ORT = c => `<path d="M 36 11 H 56 V 33 H 74" fill="none" stroke="${c}" stroke-width="2.2"/>` + ar(80, 33, c);
+  const L = (svg, t, d) => `<div class="lg58r"><span class="lg58i" style="width:120px">${svg}</span><div style="flex:1;min-width:0"><b>${t}</b><div class="lg58d">${d}</div></div></div>`;
+  const leg = [
+    L(SV(bar(4, 5, '#FBBA00') + bar(80, 27, '#6D85FA') + ORT('#334155')), 'Linie închisă la culoare', 'Leagă două activități cu trade-uri diferite.'),
+    L(SV(bar(4, 5, '#16a34a') + bar(80, 27, '#16a34a') + ORT('#16a34a')), 'Linie în culoarea activităților', 'Amândouă au același trade. Butonul cu paletă <i class="ti ti-palette"></i> din rândul de butoane de sus le face pe toate închise la culoare.'),
+    L(SV(bar(4, 5, '#FBBA00') + bar(80, 27, '#6D85FA') + ORT('#334155')), 'În unghi drept', 'Cele două sunt în același sector (sau sub-sector).'),
+    L(SV(bar(4, 3, '#FBBA00') + bar(80, 30, '#6D85FA') + `<line x1="0" y1="22" x2="116" y2="22" stroke="#9CA3AF" stroke-width="1" stroke-dasharray="3 3"/><path d="M 36 9 C 66 9, 46 36, 74 36" fill="none" stroke="#334155" stroke-width="2.2"/>` + ar(80, 36, '#334155')), 'Curbă', 'Cele două sunt în sectoare diferite.'),
+    L(SV(bar(80, 5, '#FBBA00') + bar(4, 27, '#6D85FA') + `<path d="M 112 11 H 114 V 42 H 2 V 33 H 4" fill="none" stroke="#DC2626" stroke-width="3" stroke-dasharray="11 5"/>`), 'Roșie, groasă, întreruptă', 'Legătură călcată: activitatea de după stă înaintea celei de care depinde.'),
+    L(SV(bar(4, 5, '#FBBA00') + bar(80, 27, '#6D85FA') + `<path d="M 36 11 C 64 11, 50 33, 74 33" fill="none" stroke="#EA580C" stroke-width="2.2" stroke-dasharray="6 4"/><text x="50" y="19" font-size="11" fill="#EA580C" font-weight="800">⇄</text>` + ar(80, 33, '#EA580C')), 'Portocalie, întreruptă, cu ⇄', 'Lucrarea s-a făcut în altă ordine decât cea din plan.'),
+    L(SV(bar(4, 5, '#FBBA00') + bar(80, 27, '#6D85FA') + `<path d="M 36 11 C 64 11, 50 33, 74 33" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="6 5" opacity=".75"/>` + ar(80, 33, '#334155')), 'Întreruptă, subțire', 'Duce spre o activitate dintr-un sector restrâns (ascuns).'),
+    L(SV(bar(4, 5, '#FBBA00') + bar(80, 27, '#6D85FA') + ORT('#334155') + chip(57, 22, 'FS+2z')), 'Eticheta albă: „FS", „FS+2z"', 'Felul legăturii și zilele de așteptare. În paranteză, verde „(+2z)" = zile de rezervă; roșu „(−2z)" = succesorul stă mai devreme decât cere legătura.'),
+    L(SV(bar(4, 5, '#FBBA00') + bar(80, 27, '#6D85FA') + ORT('#334155') + chip(57, 22, 'FS−3z', 1)), 'Eticheta portocalie: „FS−3z"', 'Suprapunere acceptată: a doua pornește cu 3 zile înainte să se termine prima.')
+  ].join('');
+  // ── fundaluri, linii, gesturi ──
+  const alte = [
+    R(0, '<span style="display:inline-block;width:30px;height:15px;background:repeating-linear-gradient(45deg,#d9d5c9,#d9d5c9 4px,transparent 4px,transparent 8px);border-radius:3px"></span>', 'Hașură', 'Zile în care nu se lucrează (weekend, zile libere) sau zona din afara proiectului.'),
+    R(0, '<span style="position:relative;display:inline-block;width:2px;height:28px;background:#E11D48"><span style="position:absolute;top:-2px;left:50%;transform:translateX(-50%);background:#E11D48;color:#fff;font-size:8px;font-weight:700;padding:1px 3px;border-radius:3px;line-height:1.1">Azi</span></span>', 'Linia roșie „Azi"', 'Ziua de azi.'),
+    R(0, '<span style="position:relative;display:inline-block;width:0;height:28px;border-left:2px dashed #185FA5"><span style="position:absolute;top:-2px;left:50%;transform:translateX(-50%);background:#185FA5;color:#fff;font-size:8px;font-weight:700;padding:1px 3px;border-radius:3px;line-height:1.1;white-space:nowrap">PEP 7</span></span>', 'Linia albastră întreruptă „PEP n"', 'Ziua ședinței. Apare cu butonul „Ferestre PEP" aprins, împreună cu perioada analizată (gălbui) și cele 4 săptămâni care urmează (albastru deschis).'),
+    R(0, '<span style="display:inline-flex;width:14px;height:20px;background:#D6D3CD;align-items:center;justify-content:center;font-size:8px;color:#44403c;border-radius:2px">▶</span>', 'Fâșia gri îngustă', 'Săptămână strânsă. Un clic pe ea o desface.'),
+    R(0, '<span style="display:inline-flex;min-width:14px;height:14px;padding:0 3px;background:rgba(0,0,0,.45);color:#fff;border-radius:7px;font-size:9px;font-weight:800;align-items:center;justify-content:center;box-sizing:border-box">2</span>', 'Numărul din colțul zilei', 'Ziua are mai multe operații; nota de la mouse le înșiră.'),
+    R(0, '<i class="ti ti-hand-move" style="font-size:17px;color:#185FA5"></i>', 'Tragi activitatea', 'O muți pe alte zile. Ziua cu ✗: o ții apăsată și o tragi pe altă zi, ca s-o reprogramezi.'),
+    R(0, '<i class="ti ti-pointer" style="font-size:17px;color:#185FA5"></i>', 'Ții mouse-ul pe o zi', 'Nota spune tot: ce s-a lucrat, motivul, echipa, utilajele.')
+  ].join('');
   const old = document.getElementById('lpsLegendModal'); if (old) old.remove();
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-backdrop" id="lpsLegendModal" onclick="if(event.target===this)this.remove()">
-      <div class="modal" style="max-width:520px">
+      <div class="modal" style="max-width:1020px;width:95vw">
+        <style>
+          #lpsLegendModal .lg58h{font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--text3);text-transform:uppercase;margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--border)}
+          #lpsLegendModal .lg58g{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));column-gap:26px}
+          #lpsLegendModal .lg58r{display:flex;gap:10px;padding:6px 2px;border-bottom:.5px solid var(--border);align-items:center}
+          #lpsLegendModal .lg58r b{font-size:12px}
+          #lpsLegendModal .lg58d{font-size:11px;color:var(--text3);line-height:1.35}
+          #lpsLegendModal .lg58i{width:62px;flex-shrink:0;display:flex;justify-content:center;align-items:center}
+          #lpsLegendModal .lg58n{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#1F2937;color:#fff;font-size:10px;font-weight:800;flex-shrink:0;line-height:1}
+          #lpsLegendModal .lg58l{position:absolute;width:1.5px;background:#1F2937}
+          #lpsLegendModal .lg58scr{overflow-x:auto;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:4px 0}
+        </style>
         <div class="modal-header">
-          <div class="modal-title"><i class="ti ti-list-details" style="color:#185FA5"></i> Legendă — grid MPP</div>
+          <div class="modal-title"><i class="ti ti-list-details" style="color:#185FA5"></i> Legendă — ce înseamnă semnele de pe grid</div>
           <button class="btn btn-sm" onclick="document.getElementById('lpsLegendModal').remove()"><i class="ti ti-x"></i></button>
         </div>
-        <div class="modal-body" style="max-height:62vh;overflow:auto">
-          <div style="font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--text3);text-transform:uppercase;margin-bottom:2px">Statusul sarcinilor zilnice</div>
-          ${R('<i class="ti ti-circle-check-filled" style="color:#16a34a"></i>', 'Făcută (Done)', 'Sarcina zilei a fost realizată — ziua devine ancoră: nu se mai mută.')}
-          ${R('<i class="ti ti-circle-x-filled" style="color:#dc2626"></i>', 'Nefăcută (Not Done)', 'Picată, cu motivul în tooltip — intră în Backlog pentru reprogramare.')}
-          ${R('<i class="ti ti-refresh" style="color:#d97706"></i>', 'Reprogramată 🔁', 'Restanță mutată în altă zi: originalul rămâne ca istorie, iese din Backlog.')}
-          ${R('<i class="ti ti-player-track-next-filled" style="color:#185FA5"></i>', 'Făcută în avans ⏩', 'Realizată înaintea zilei planificate — creditează PPC-ul ferestrei active.')}
-          ${R('<span style="font-size:12px;color:var(--text3)">＋</span>', 'Zi liberă', 'Zi lucrătoare din bară fără sarcină — click pe ea ca să adaugi.')}
-          ${R('<span style="font-weight:800;color:var(--text3)">⊘</span>', 'Zi exclusă', 'Scoasă manual din lucru (ploaie, utilaj oprit) — cascada de reprogramare o sare.')}
-          <div style="font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--text3);text-transform:uppercase;margin:12px 0 2px">Mânere & gesturi</div>
-          ${R('<i class="ti ti-grip-vertical" style="color:#185FA5;border:1px solid #185FA5;border-radius:4px;padding:1px 2px;font-size:10px"></i>', 'Mâner de reprogramare', 'Apare la hover pe sarcinile nefăcute — trage sarcina în altă zi; coada activității se decalează cu confirmare.')}
-          ${R('<span style="display:inline-block;width:5px;height:16px;background:#8a8a84;border-radius:2px"></span>', 'Marginea barei', 'Trage marginea dreaptă = extinzi/scurtezi durata (zile lucrătoare).')}
-          ${R('<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#E07B00"></span>', 'Punct de dependență', 'Hover pe activitate → trage din punctul portocaliu spre altă activitate = legi FS/SS/FF.')}
-          ${R('<span style="font-size:11px;font-weight:800;background:#dc2626;color:white;border-radius:50%;padding:1px 6px">2</span>', 'Contor sarcini', 'Ziua are mai multe sarcini — numărul lor; tooltip-ul le listează.')}
-          <div style="font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--text3);text-transform:uppercase;margin:12px 0 2px">Fundaluri & linii</div>
-          ${R('<span style="display:inline-block;width:26px;height:13px;background:repeating-linear-gradient(45deg,#d9d5c9,#d9d5c9 4px,transparent 4px,transparent 8px);border-radius:3px"></span>', 'Hașură', 'Zile nelucrătoare (weekend pe calendarul activității) sau zona din afara proiectului.')}
-          ${R('<span style="display:inline-block;width:3px;height:16px;background:#C81E3C"></span>', 'Linia roșie', 'AZI — ziua curentă pe axa timpului.')}
-          ${R('<span style="display:inline-block;width:26px;height:13px;background:#16a34a;border-radius:3px"></span>', 'Culoarea barei', 'Trade-ul activității; o sarcină cu alt trade își colorează banda ei în ziua respectivă.')}
-          ${R('<i class="ti ti-diamond-filled" style="color:#d97706"></i>', 'Milestone', 'Reper de predare/control pe celulă — poate sta peste activități.')}
-          <div style="font-size:11px;color:var(--text3);margin-top:10px;background:var(--surface2);border-radius:8px;padding:8px 11px"><i class="ti ti-info-circle" style="color:#185FA5"></i> Textul sarcinii apare pe segment doar la zoom mare — în rest, <b>ține mouse-ul pe zi</b>: tooltip-ul spune tot (sarcini, motive, echipă, echipamente).</div>
+        <div class="modal-body" style="max-height:72vh;overflow:auto">
+          ${H('1 · O activitate, cu toate semnele ei', 1)}
+          ${desen}
+          <div class="lg58g" id="lg58Semne">${semne}</div>
+          ${H('2 · Culoarea activității, cu butonul „Status activități" aprins')}
+          <div class="lg58g" id="lg58Status" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+            ${R(0, mb('background:' + C), 'Colorată', 'Neterminată.')}
+            ${R(0, mb('background:#a8a49c'), 'Gri', 'Terminată.')}
+            ${R(0, mb('background:#a8a49c;outline:2.5px solid #DC2626;outline-offset:1.5px'), 'Contur roșu', 'Iese mai târziu decât în planul de bază (socotit pe PEP-uri).')}
+          </div>
+          ${H('3 · Un milestone, cu semnele lui')}
+          <div class="lg58g" id="lg58Ms">${ms}</div>
+          ${H('4 · Legăturile dintre activități')}
+          <div class="lg58g" id="lg58Leg">${leg}</div>
+          ${H('5 · Fundaluri, linii și gesturi')}
+          <div class="lg58g" id="lg58Alte">${alte}</div>
         </div>
       </div>
     </div>`);
