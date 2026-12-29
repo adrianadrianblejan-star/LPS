@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="lpsSpreProiecte56()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v958</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v959</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -16381,8 +16381,11 @@ function _cmpGoToday9() {   // v689: saltul orizontal la ziua de azi
 }
 document.addEventListener('keydown', e => {   // v689: Esc inchide fereastra comparatiei (daca nu e o fisa deschisa peste)
   if (e.key !== 'Escape') return;
+  const lg59 = document.getElementById('cmpLegPop59');   // v959: fereastra „Legendă”
+  if (lg59) { e.preventDefault(); lg59.remove(); return; }
   const sp9 = document.getElementById('cmpSecPop9');   // v700: intai ferestruica de bife
   if (sp9) { e.preventDefault(); sp9.remove(); return; }
+  if (_cmpMenu59) { e.preventDefault(); _cmpMenu59Close(); return; }   // v959: lista deschisă sub „Filtre” / „Afișare” / „Export”
   const sit9 = document.getElementById('cmpSitPop9');   // v714
   if (sit9) { e.preventDefault(); sit9.remove(); return; }
   if (document.getElementById('cmpBarPop9') || document.getElementById('cmpLatePop9') || document.getElementById('cmpSumPop9')) return;
@@ -16584,6 +16587,80 @@ function _cmpFit9() {   // v692: alege singur latimea zilei ca TOata cronologia 
   const liber = Math.max(300, window.innerWidth - 300 - 26);
   _cmpZoom9 = Math.min(2, Math.max(0.28, liber / (zile * 16)));
   _cmpRender();
+}
+// ── v959 (Dan, 29.12: „acele info sunt multe și greoaie… le poți grupa într-un buton cu legendă doar pt 3.3, mai poți să grupezi din butoane”): capul ecranului 3.3 strâns.
+//    Filtrele, afișarea și exportul stau fiecare sub câte un buton; mărimea desenului e „− 100% +”; explicația desenului e în fereastra „Legendă”.
+let _cmpMenu59 = '';   // ce listă e deschisă sub capul ecranului: 'f' = Filtre · 'a' = Afișare · 'e' = Export · '' = niciuna
+function _cmpMenu59Tgl(k) { const sp = document.getElementById('cmpSecPop9'); if (sp) sp.remove(); _cmpMenu59 = (_cmpMenu59 === k) ? '' : k; _cmpRender(); }
+function _cmpMenu59Close() { _cmpMenu59 = ''; const pn = document.getElementById('cmpMenuPan59'); if (pn) pn.remove(); const sp = document.getElementById('cmpSecPop9'); if (sp) sp.remove(); }
+document.addEventListener('mousedown', e => {   // clic pe lângă = lista se închide
+  if (!_cmpMenu59) return;
+  const t = e.target;
+  if (t && t.closest && (t.closest('#cmpMenuPan59') || t.closest('[data-menub59]') || t.closest('#cmpSecPop9'))) return;
+  _cmpMenu59Close();
+});
+const _CMP_TREPTE59 = [0.45, 1, 1.5, 2];   // aceleași mărimi ca până acum: Lună · 100% · 150% · 200%
+function _cmpZoomTxt59(z) { return z === 0.45 ? 'Lună' : Math.round(z * 100) + '%'; }
+function _cmpZoomStep59(dir) {
+  const z = _cmpZoom9; let n = null;
+  if (dir > 0) n = _CMP_TREPTE59.find(t => t > z + 0.02);   // 0.02: după „Potrivește” mărimea poate cădea chiar lângă o treaptă
+  else { const mici = _CMP_TREPTE59.filter(t => t < z - 0.02); n = mici.length ? mici[mici.length - 1] : null; }
+  if (n == null) return;
+  _cmpZoomSet9(n);
+}
+function cmpLegPop59() {   // fereastra „Legendă” a ecranului 3.3 Comparația
+  const old = document.getElementById('cmpLegPop59'); if (old) old.remove();
+  _cmpMenu59Close();
+  const LATE = ['#FDE8E6', '#B42318', '#F2C2BC'], EARLY = ['#DCF5E7', '#0B6B4E', '#B8E5CD'], NOUA = ['#DCEBFA', '#175A91', '#B9D6F0'], GRI = ['#F3F6FA', '#6A7A8E', '#DCE5EF'];
+  const chip = (t, pal) => `<span style="display:inline-block;background:${pal[0]};color:${pal[1]};border:1px solid ${pal[2]};border-radius:9px;padding:0 7px;font-size:9.5px;font-weight:800;line-height:16px;white-space:nowrap">${t}</span>`;
+  const plan = w => `<span style="display:inline-block;width:${w}px;height:8px;border-radius:5px;background:#C7D2DF;border:1px solid #AAB8C9;box-sizing:border-box"></span>`;
+  const real = (w, c) => `<span style="display:inline-block;width:${w}px;height:13px;border-radius:7px;background:${c || '#185FA5'};box-shadow:0 1px 3px rgba(24,95,165,.35)"></span>`;
+  const romb = (st) => `<span style="display:inline-block;width:11px;height:11px;transform:rotate(45deg);box-sizing:border-box;${st}"></span>`;
+  const r = (smp, t, d) => `<div data-lg59r="1" style="display:flex;gap:12px;align-items:center;padding:5px 0"><span style="flex:0 0 104px;display:flex;justify-content:center;align-items:center;gap:5px;min-height:22px">${smp}</span><span style="font-size:12px;line-height:1.45;color:#1B2B3F"><b>${t}</b>${d ? ' — ' + d : ''}</span></div>`;
+  const h = (id, t) => `<div id="${id}" style="font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#6A7A8E;margin:12px 0 4px;border-top:1px solid #EEF2F6;padding-top:10px">${t}</div>`;
+  const ex = `<div id="cmpLeg59Ex" style="position:relative;height:78px;background:#FBFCFE;border:1px solid #E7ECF2;border-radius:10px;margin:2px 0 4px;overflow:hidden">
+      <span style="position:absolute;left:215px;top:0;bottom:0;width:36px;background:#F3F6FA"></span>
+      <span style="position:absolute;left:44px;top:12px;width:120px;height:8px;border-radius:5px;background:#C7D2DF;border:1px solid #AAB8C9;box-sizing:border-box"></span>
+      <span style="position:absolute;left:172px;top:8px;font-size:10.5px;font-weight:700;color:#6A7A8E;white-space:nowrap">planul de bază</span>
+      <span style="position:absolute;left:80px;top:32px;width:190px;height:14px;border-radius:7px;background:linear-gradient(180deg,#2E78C4,#185FA5);box-shadow:0 1px 3px rgba(24,95,165,.4)"></span>
+      <span style="position:absolute;left:278px;top:30px">${chip('S+2 · F+6', LATE)}</span>
+      <span style="position:absolute;left:80px;top:52px;font-size:10.5px;font-weight:700;color:#14497E;white-space:nowrap">realul, în culoarea trade-ului</span>
+      <span style="position:absolute;left:430px;top:0;bottom:0;width:2px;background:#E11D48;opacity:.75"></span>
+      <span style="position:absolute;left:417px;top:3px;background:#E11D48;color:#fff;border-radius:7px;padding:0 6px;font-size:8.5px;font-weight:800;line-height:14px">azi</span>
+    </div>`;
+  document.body.insertAdjacentHTML('beforeend', `<div id="cmpLegPop59" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;z-index:4300;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center">
+    <div style="background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.4);padding:16px 22px 14px;width:680px;max-width:94vw;max-height:86vh;overflow-y:auto;box-sizing:border-box">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;border-bottom:1px solid #E7ECF2;padding-bottom:9px">
+        <b style="font-size:14.5px;color:#14293F;flex:1"><i class="ti ti-list-details" style="color:#185FA5"></i> Legendă — ce înseamnă culorile și cifrele de la 3.3 Comparația</b>
+        <button onclick="document.getElementById('cmpLegPop59').remove()" title="Închide" style="border:none;background:none;cursor:pointer;color:#6A7A8E;font-size:15px"><i class="ti ti-x"></i></button></div>
+      <div id="cmpLeg59Act" style="font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#6A7A8E;margin:2px 0 4px">O activitate</div>
+      ${ex}
+      ${r(plan(46), 'Gri, sus', 'unde era activitatea în planul de bază (planul ales la „BAZĂ”).')}
+      ${r(real(46), 'Colorat, jos', 'unde e activitatea acum (ce e ales la „SUPRAPUS”). Culoarea e a trade-ului; nu spune nimic despre întârziere.')}
+      ${r(chip('+3 z.l.', LATE), 'Roșu, cu plus', 'se termină cu 3 zile lucrătoare mai târziu decât în planul de bază.')}
+      ${r(chip('−2 z.l.', EARLY), 'Verde, cu minus', 'se termină cu 2 zile lucrătoare mai devreme.')}
+      ${r(chip('S+1 · F+9', LATE), 'S și F', 'S = startul, F = finishul: a început cu 1 zi lucrătoare mai târziu și se termină cu 9 mai târziu.')}
+      ${r(`<svg width="60" height="18"><path d="M 6 4 V 10 H 50 V 15" fill="none" stroke="#B42318" stroke-width="1.3" stroke-dasharray="4 3" opacity=".7"/><path d="M 46.5 12 L 50 16 L 53.5 12 Z" fill="#B42318" opacity=".7"/></svg>`, 'Linia întreruptă', 'leagă locul din plan de locul de acum, când sunt departe unul de altul. Roșie = mai târziu, verde = mai devreme.')}
+      ${r(chip('NOUĂ', NOUA), 'Nouă', 'nu era în planul de bază; are doar partea colorată.')}
+      ${r(`<span style="display:inline-block;width:46px;height:12px;border-radius:6px;box-sizing:border-box;background:repeating-linear-gradient(45deg,#F3C7C3,#F3C7C3 5px,#FBE9E7 5px,#FBE9E7 10px);border:1px dashed #D47B73"></span>`, 'Scoasă', 'era în planul de bază, acum nu mai e; e desenată cu hașură, pe locul din plan.')}
+      ${r('<span style="font-size:14px">📌</span>', 'Punct fix', 'ziua promisă. Ții mouse-ul pe el și scrie dacă a fost ținută sau călcată.')}
+      ${h('cmpLeg59Ms', 'Milestone-uri')}
+      ${r(romb('background:#fff;border:1.5px dashed #9AA8B8') + romb('background:#EAB308;border:1px solid rgba(0,0,0,.25)'), 'Romb alb punctat / romb colorat', 'ziua din planul de bază / ziua de acum. Lângă el: „+7 z.l.”, „NOU” sau „SCOS”.')}
+      ${h('cmpLeg59Sec', 'Rândurile de categorie și de sector')}
+      ${r(`<span style="display:inline-flex;flex-direction:column;gap:3px">${`<span style="display:block;width:70px;height:5px;border-radius:3px;background:#AAB8C9"></span><span style="display:block;width:84px;height:5px;border-radius:3px;background:#185FA5"></span>`}</span>`, 'Două benzi', 'cât se întinde sectorul: gri în planul de bază, albastru acum. Pastila de lângă spune cu câte zile lucrătoare se termină sectorul mai târziu sau mai devreme. Clic pe rând îl strânge sau îl desface.')}
+      ${h('cmpLeg59Tab', 'Tabelul din stânga')}
+      ${r(`<span style="font-size:9.5px;line-height:1.4;font-weight:600;white-space:nowrap"><span style="color:#8A98A8">plan 19.10 – 20.10</span><br><b style="color:#3B4A5C">real <span style="color:#204A75">19.10</span> – <span style="color:#B42318">21.10</span></b></span>`, 'Date plan / real', 'data scrisă cu roșu e mai târziu decât în plan, cea cu verde e mai devreme.')}
+      ${r(`<span style="font-size:10px;font-weight:700;color:#5B6B7E">7 FS+8zc</span>`, 'Pred. / Succ.', 'legăturile activității: rândul 7, legătură Finish → Start, cu 8 zile calendaristice între ele („z” = zile lucrătoare, „s” = săptămâni).')}
+      ${h('cmpLeg59Alt', 'Linii, fundaluri, cifre')}
+      ${r(`<span style="display:inline-block;width:2px;height:20px;background:#E11D48"></span>`, 'Linia roșie', 'ziua de azi. Butonul „Azi” duce desenul la ea.')}
+      ${r(`<span style="display:inline-block;width:22px;height:20px;background:#F3F6FA;border:1px solid #E7ECF2"></span><span style="display:inline-block;width:12px;height:20px;background:#EAF2FB;border:1px solid #DCE8F5"></span>`, 'Fâșia gri / fâșia albăstruie', 'sâmbăta și duminica / o zi liberă din calendarul proiectului.')}
+      ${r(`<svg width="54" height="16"><path d="M 4 4 H 14 V 12 H 44" fill="none" stroke="#A8B5C4" stroke-width="1"/><path d="M 44 9 L 49 12 L 44 15 Z" fill="#A8B5C4"/></svg>`, 'Săgețile gri subțiri', 'legăturile dintre activități. Se sting și se aprind din „Afișare” › „Legături”.')}
+      ${r(chip('−29 z.l.', EARLY), 'Impact final', 'cu câte zile lucrătoare se termină proiectul față de planul de bază: minus = mai devreme, plus = mai târziu.')}
+      ${r(chip('102 întârziate', LATE) , 'Cele patru cifre', '„întârziate · devansate · noi · scoase”: activități și milestone-uri, din ce a rămas după filtre.')}
+      ${r(`<i class="ti ti-pointer" style="font-size:16px;color:#6A7A8E"></i>`, 'Clic pe o activitate', 'deschide fișa ei: plan, real, diferențe. Ții mouse-ul pe ea și apare nota cu datele.')}
+      ${r(`<span style="font-size:10px;font-weight:800;color:#6A7A8E;border:1px solid #DCE5EF;border-radius:5px;padding:1px 5px">Ctrl</span><i class="ti ti-mouse" style="font-size:15px;color:#6A7A8E"></i>`, 'Ctrl + rotița mouse-ului', 'mărește sau micșorează desenul, ca butoanele „−” și „+”.')}
+      <div style="font-size:10px;color:#9AA8B8;margin-top:10px;border-top:1px solid #F0F3F7;padding-top:7px">✕ / clic pe lângă / Esc = închide</div>
+    </div></div>`);
 }
 // v680: FISA COMPARATIEI — click pe o bara → pop-up citeț cu plan vs real + Δ.
 // Gridul arata forma; cifrele traiesc aici (pe randurile aglomerate nu se mai scrie nimic).
@@ -17412,9 +17489,32 @@ function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socotea
   { const _scP9 = document.querySelector('#mppBaseModal div[style*="overflow:auto"]');
     if (_scP9) _keepScr9 = { l: _scP9.scrollLeft, t: _scP9.scrollTop, dw: window._cmpDW9 || null }; }
   const old = document.getElementById('mppBaseModal'); if (old) old.remove();
+  // ── v959: capul ecranului strâns — filtrele, afișarea și exportul stau fiecare sub câte un buton; explicația desenului e în fereastra „Legendă” (cmpLegPop59)
+  if (!old) _cmpMenu59 = '';   // fereastra abia se deschide: nicio listă deschisă
+  const fN59 = (_cmpF9.trade ? 1 : 0) + (_cmpF9.cat ? 1 : 0) + (Object.keys(_cmpF9.secs).length ? 1 : 0) + (Object.keys(_cmpF9.subs).length ? 1 : 0) + (_cmpF9.abateri ? 1 : 0) + (_cmpF9.fixe ? 1 : 0) + (_cmpF9.q ? 1 : 0) + (_cmpF9.cw ? 1 : 0);   // câte filtre sunt puse
+  const filtre59 = `<div style="display:flex;flex-direction:column;gap:8px">
+        <select onchange="_cmpFSet9('trade', this.value)" style="padding:5px 7px;border:1px solid ${_cmpF9.trade ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:#fff;font-size:11px;font-weight:600;width:100%;color:${_cmpF9.trade ? '#14497E' : '#6A7A8E'}">
+          <option value="">trade: toate</option>${(p.trades || []).map(t => `<option value="${_dupEsc(t.name)}"${_cmpF9.trade === t.name ? ' selected' : ''}>${_dupEsc(t.name)}</option>`).join('')}</select>
+        <select onchange="_cmpFSet9('cat', this.value)" style="padding:5px 7px;border:1px solid ${_cmpF9.cat ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:#fff;font-size:11px;font-weight:600;width:100%;color:${_cmpF9.cat ? '#14497E' : '#6A7A8E'}">
+          <option value="">categ.: toate</option>${groups.map(g => `<option value="${_dupEsc(g.name)}"${_cmpF9.cat === g.name ? ' selected' : ''}>${_dupEsc(g.name)}</option>`).join('')}</select>
+        <span style="display:flex;gap:6px;flex-wrap:wrap">
+        ${(() => { const nS9 = Object.keys(_cmpF9.secs).length, nB9 = Object.keys(_cmpF9.subs).length;   // v700: bife in loc de select
+          const btn9 = (w9, txt, on9) => `<button data-secbtn9="${w9}" onclick="cmpSecPop9(event,'${w9}')" style="padding:5px 8px;border:1px solid ${on9 ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:#fff;font-size:11px;font-weight:${on9 ? 700 : 600};cursor:pointer;color:${on9 ? '#14497E' : '#6A7A8E'};white-space:nowrap">${txt} <i class="ti ti-chevron-down" style="font-size:9px"></i></button>`;
+          return btn9('sec', nS9 ? `sectoare: ${nS9} ✓` : 'sectoare: toate', nS9) + ' ' + btn9('sub', nB9 ? `subsectoare: ${nB9} ✓` : 'subsectoare: toate', nB9); })()}
+        </span>
+        <select onchange="_cmpFSet9('cw', this.value)" style="padding:5px 7px;border:1px solid ${_cmpF9.cw ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:#fff;font-size:11px;font-weight:600;width:100%;color:${_cmpF9.cw ? '#14497E' : '#6A7A8E'}">
+          <option value="">săptămâna: toate</option>${(() => { let h9 = ''; for (let w9 = 0; w9 < nWeeks; w9++) { const d9 = _lpsAddDays(mon0, w9 * 7); const iso9 = _pepFmtIso(d9); const cwN9 = (() => { const t9 = new Date(d9); t9.setDate(t9.getDate() + 3); const y09 = new Date(t9.getFullYear(), 0, 4); return 1 + Math.round((((t9 - y09) / 86400000) - 3 + ((y09.getDay() + 6) % 7)) / 7); })(); h9 += `<option value="${iso9}"${_cmpF9.cw === iso9 ? ' selected' : ''}>CW${cwN9} · ${d9.getDate()}.${String(d9.getMonth() + 1).padStart(2, '0')}</option>`; } return h9; })()}</select>
+        <input type="search" value="${_dupEsc(_cmpF9.q || '')}" placeholder="caută activitate…" onchange="_cmpFSet9('q', this.value)" style="padding:5px 8px;border:1px solid ${_cmpF9.q ? '#185FA5' : '#DCE5EF'};border-radius:7px;font-size:11px;font-weight:600;width:100%;box-sizing:border-box;color:#14497E">
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:${_cmpF9.abateri ? '#B42318' : '#6A7A8E'};cursor:pointer;white-space:nowrap"><input type="checkbox" ${_cmpF9.abateri ? 'checked' : ''} onchange="_cmpFSet9('abateri', this.checked)" style="accent-color:#B42318;margin:0"> doar abaterile</label>
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:${_cmpF9.fixe ? '#B42318' : '#6A7A8E'};cursor:pointer;white-space:nowrap" title="Doar punctele fixe 📌 — promisiunea din bază (pinul desenat pe rând) față de realul de azi"><input type="checkbox" ${_cmpF9.fixe ? 'checked' : ''} onchange="_cmpFSet9('fixe', this.checked)" style="accent-color:#B42318;margin:0"> doar 📌 fixe</label>
+      </div>`;
+  const it59 = (on, ic, txt, oc, tt) => `<button data-mi59="1" onclick="${oc}"${tt ? ` title="${tt}"` : ''} style="display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:none;border-radius:7px;background:transparent;cursor:pointer;font-size:11.5px;font-weight:600;color:#1B2B3F;text-align:left;white-space:nowrap" onmouseenter="this.style.background='#F3F6FA'" onmouseleave="this.style.background='transparent'"><span style="flex:0 0 12px;color:#185FA5;font-weight:800">${on === true ? '✓' : ''}</span><i class="ti ${ic}" style="font-size:13px;color:#6A7A8E"></i> ${txt}</button>`;
+  const afis59 = it59(!!_cmpLinks9, 'ti-vector-spline', 'Legături', "_cmpMenu59='';_cmpLinksSet9()", '') + it59(!!_cmpTbl9, 'ti-table', 'tabel date', "_cmpMenu59='';_cmpTbl9=!_cmpTbl9;_cmpRender()", 'Coloana din stânga: listă simplă sau tabel cu Nr, datele plan/real și legăturile (←predecesori · →succesori, cu numărul rândului)') + it59(null, 'ti-arrows-horizontal', 'Potrivește', "_cmpMenu59Close();_cmpFit9()", 'Tot proiectul într-un ecran');
+  const exp59 = it59(null, 'ti-file-spreadsheet', 'Excel', "_cmpMenu59Close();cmpXls9()", 'Tabel Excel: activitate cu activitate, plan vs real, cu abaterile — pe ce e afișat acum (filtrele se aplică)') + it59(null, 'ti-file-type-pdf', 'PDF', "_cmpMenu59Close();cmpPdf9()", 'Raport PDF: fereastra comparației, întreagă, pe o foaie potrivită automat');
+  const men59 = (k, ic, txt, on, w, inner) => `<span style="position:relative;display:inline-flex"><button data-menub59="${k}" onclick="_cmpMenu59Tgl('${k}')" style="padding:5px 11px;border:1px solid ${on ? '#185FA5' : '#DCE5EF'};border-radius:9px;cursor:pointer;font-size:11px;font-weight:700;background:${on ? '#EFF6FC' : '#fff'};color:${on ? '#14497E' : '#3B4A5C'};white-space:nowrap"><i class="ti ${ic}" style="font-size:12px"></i> ${txt} <i class="ti ti-chevron-down" style="font-size:9px"></i></button>${_cmpMenu59 === k ? `<div id="cmpMenuPan59" data-menu59="${k}" style="position:absolute;top:calc(100% + 6px);right:0;z-index:30;background:#fff;border:1px solid #DCE5EF;border-radius:10px;box-shadow:0 12px 32px rgba(16,24,40,.22);padding:${k === 'f' ? '12px' : '6px'};width:${w}px;box-sizing:border-box">${inner}</div>` : ''}</span>`;
   document.body.insertAdjacentHTML('beforeend', `
     <div id="mppBaseModal" style="position:fixed;left:0;right:0;bottom:0;top:${_lpsDosTop21()}px;z-index:520;background:var(--bg);display:flex;flex-direction:column">
-      <div style="background:#fff;border-bottom:1px solid #E7ECF2;padding:11px 1.2rem;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <div data-cap59="1" style="background:#fff;border-bottom:1px solid #E7ECF2;padding:11px 1.2rem;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
         <span style="font-size:15.5px;font-weight:800;color:#14293F"><i class="ti ti-versions" style="color:#185FA5"></i> Plan vs. execuție</span>
         <span style="font-size:10.5px;color:var(--text3);font-weight:700;white-space:nowrap" title="Diagnostic: câte activități vede comparația pe fiecare parte">plan: ${A.length} · real: ${B.length}</span>
         <span style="font-size:11px;font-weight:800;letter-spacing:.4px;color:var(--text3);text-transform:uppercase">Bază</span>
@@ -17422,13 +17522,28 @@ function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socotea
         <i class="ti ti-arrow-narrow-right" style="color:var(--text3)"></i>
         <span style="font-size:11px;font-weight:800;letter-spacing:.4px;color:var(--text3);text-transform:uppercase">Suprapus</span>
         ${selHTML('o', _cmpOverId, plans)}
-        <span style="display:inline-flex;background:#EEF3F8;border-radius:9px;padding:2px;gap:2px">
-          <button onclick="_cmpFit9()" title="Tot proiectul într-un ecran" style="padding:4px 9px;border:none;border-radius:7px;cursor:pointer;font-size:10.5px;font-weight:700;background:transparent;color:#6A7A8E">Potrivește</button>
-          ${[[0.45, 'Lună'], [1, '100%'], [1.5, '150%'], [2, '200%']].map(([z, lb]) => `<button onclick="_cmpZoomSet9(${z})" style="padding:4px 9px;border:none;border-radius:7px;cursor:pointer;font-size:10.5px;font-weight:700;background:${_cmpZoom9 === z ? '#fff' : 'transparent'};color:${_cmpZoom9 === z ? '#14497E' : '#6A7A8E'};${_cmpZoom9 === z ? 'box-shadow:0 1px 2px rgba(16,24,40,.14)' : ''}">${lb}</button>`).join('')}
+        <span style="flex:1"></span>
+        ${men59('f', 'ti-filter', fN59 ? 'Filtre · ' + fN59 : 'Filtre', fN59 > 0, 300, filtre59)}
+        ${men59('a', 'ti-eye', 'Afișare', false, 200, afis59)}
+        <button data-leg59="1" onclick="cmpLegPop59()" style="padding:5px 11px;border:1px solid #DCE5EF;border-radius:9px;cursor:pointer;font-size:11px;font-weight:700;background:#fff;color:#3B4A5C;white-space:nowrap"><i class="ti ti-list-details" style="font-size:12px"></i> Legendă</button>
+        ${men59('e', 'ti-download', 'Export', false, 150, exp59)}
+        <span data-zoom59="1" title="Mărimea desenului — și cu Ctrl + rotița mouse-ului" style="display:inline-flex;align-items:center;background:#EEF3F8;border-radius:9px;padding:2px;gap:2px">
+          <button data-zoom59="-" onclick="_cmpZoomStep59(-1)" style="width:24px;padding:4px 0;border:none;border-radius:7px;cursor:${_cmpZoom9 > 0.45 + 0.001 ? 'pointer' : 'default'};font-size:12px;font-weight:800;line-height:1;background:#fff;color:${_cmpZoom9 > 0.45 + 0.001 ? '#14497E' : '#C2CBD6'};box-shadow:0 1px 2px rgba(16,24,40,.14)">−</button>
+          <span data-zoom59="v" style="min-width:42px;text-align:center;font-size:10.5px;font-weight:800;color:#14497E">${_cmpZoomTxt59(_cmpZoom9)}</span>
+          <button data-zoom59="+" onclick="_cmpZoomStep59(1)" style="width:24px;padding:4px 0;border:none;border-radius:7px;cursor:${_cmpZoom9 < 2 - 0.001 ? 'pointer' : 'default'};font-size:12px;font-weight:800;line-height:1;background:#fff;color:${_cmpZoom9 < 2 - 0.001 ? '#14497E' : '#C2CBD6'};box-shadow:0 1px 2px rgba(16,24,40,.14)">+</button>
         </span>
-        <span style="display:none">${[].map(z => `<button onclick="_cmpZoomSet9(${z})" style="padding:4px 9px;border:none;border-radius:7px;cursor:pointer;font-size:10.5px;font-weight:700;background:${_cmpZoom9 === z ? '#fff' : 'transparent'};color:${_cmpZoom9 === z ? '#14497E' : '#6A7A8E'};${_cmpZoom9 === z ? 'box-shadow:0 1px 2px rgba(16,24,40,.14)' : ''}">${Math.round(z * 100)}%</button>`).join('')}</span>
         <button onclick="_cmpGoToday9()" title="Sari la ziua de azi" style="padding:5px 10px;border:1px solid #E11D48;border-radius:9px;cursor:pointer;font-size:11px;font-weight:800;background:#FFF1F2;color:#E11D48">Azi</button>
-        <button onclick="_cmpLinksSet9()" style="padding:5px 11px;border:1px solid ${_cmpLinks9 ? '#185FA5' : '#DCE5EF'};border-radius:9px;cursor:pointer;font-size:11px;font-weight:700;background:${_cmpLinks9 ? '#EFF6FC' : '#fff'};color:${_cmpLinks9 ? '#14497E' : '#6A7A8E'}"><i class="ti ti-vector-spline" style="font-size:12px"></i> Legături</button>
+      </div>
+      <div data-cap59="2" style="background:var(--surface);border-bottom:.5px solid var(--border);padding:5px 1.2rem;display:flex;gap:8px;font-size:10.5px;color:var(--text2);align-items:center;flex-wrap:wrap">
+        <button onclick="cmpSumPop9()" style="padding:3px 10px;border:1px solid #B9D6F0;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#DCEBFA;color:#175A91"><i class="ti ti-file-text" style="font-size:11px"></i> Rezumat</button>
+        <button onclick="cmpSitPop9()" style="padding:3px 10px;border:1px solid #C9B9F0;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#EEE9FB;color:#5B3FA8"><i class="ti ti-chart-bar" style="font-size:11px"></i> Situație proiect</button>
+        <button onclick="cmpLatePop9()" style="padding:3px 10px;border:1px solid #F2C2BC;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#FDE8E6;color:#B42318"><i class="ti ti-list-numbers" style="font-size:11px"></i> Top întârzieri</button>
+        <span style="display:inline-flex;gap:6px;flex-wrap:wrap" title="Activități + milestone-uri, pe filtrele active · pe tot proiectul (doar activități): ${late} întârziate · ${early} devansate · ${added} noi · ${removed} scoase">
+          <span style="background:#FDE8E6;color:#B42318;border:1px solid #F2C2BC;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.late} întârziate</span>
+          <span style="background:#DCF5E7;color:#0B6B4E;border:1px solid #B8E5CD;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.early} devansate</span>
+          <span style="background:#DCEBFA;color:#175A91;border:1px solid #B9D6F0;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.added} noi</span>
+          <span style="background:#F3F6FA;color:#6A7A8E;border:1px solid #DCE5EF;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.removed} scoase</span>
+        </span>
         <span style="flex:1"></span>
         ${(() => {   // v687: impactul pe FINALUL proiectului — ultimul finish real vs ultimul finish plan
           let pe9 = null, re9 = null;
@@ -17440,40 +17555,6 @@ function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socotea
           const fmtF = d9 => d9.getDate() + '.' + String(d9.getMonth() + 1).padStart(2, '0') + '.' + String(d9.getFullYear()).slice(2);
           return `<span title="Finalul planificat: ${fmtF(pe9)} → estimat acum: ${fmtF(re9)}" style="background:${pal9[0]};color:${pal9[1]};border:1px solid ${pal9[2]};border-radius:9px;padding:2px 10px;font-size:10.5px;font-weight:800;white-space:nowrap">Impact final: ${dF9 > 0 ? '+' : dF9 < 0 ? '−' : '±'}${Math.abs(dF9)} z.l.</span>`;
         })()}
-        <button onclick="cmpSumPop9()" style="padding:3px 10px;border:1px solid #B9D6F0;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#DCEBFA;color:#175A91"><i class="ti ti-file-text" style="font-size:11px"></i> Rezumat</button>
-        <button onclick="cmpSitPop9()" style="padding:3px 10px;border:1px solid #C9B9F0;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#EEE9FB;color:#5B3FA8"><i class="ti ti-chart-bar" style="font-size:11px"></i> Situație proiect</button>
-        <button onclick="cmpLatePop9()" style="padding:3px 10px;border:1px solid #F2C2BC;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#FDE8E6;color:#B42318"><i class="ti ti-list-numbers" style="font-size:11px"></i> Top întârzieri</button>
-        <span style="display:inline-flex;gap:6px;flex-wrap:wrap" title="Activități + milestone-uri, pe filtrele active · pe tot proiectul (doar activități): ${late} întârziate · ${early} devansate · ${added} noi · ${removed} scoase">
-          <span style="background:#FDE8E6;color:#B42318;border:1px solid #F2C2BC;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.late} întârziate</span>
-          <span style="background:#DCF5E7;color:#0B6B4E;border:1px solid #B8E5CD;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.early} devansate</span>
-          <span style="background:#DCEBFA;color:#175A91;border:1px solid #B9D6F0;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.added} noi</span>
-          <span style="background:#F3F6FA;color:#6A7A8E;border:1px solid #DCE5EF;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.removed} scoase</span>
-        </span>
-        <button class="btn btn-sm" onclick="cmpXls9()" title="Tabel Excel: activitate cu activitate, plan vs real, cu abaterile — pe ce e afișat acum (filtrele se aplică)" style="border-color:#166534;color:#166534;padding:3px 9px"><i class="ti ti-file-spreadsheet"></i> Excel</button>
-        <button class="btn btn-sm" onclick="cmpPdf9()" title="Raport PDF: fereastra comparației, întreagă, pe o foaie potrivită automat" style="border-color:#185FA5;color:#185FA5;padding:3px 9px"><i class="ti ti-file-type-pdf"></i> PDF</button>
-        <button class="btn btn-sm" onclick="_cmpClose21()"><i class="ti ti-x"></i> Închide</button>
-      </div>
-      <div style="background:var(--surface);border-bottom:.5px solid var(--border);padding:5px 1.2rem;display:flex;gap:16px;font-size:10.5px;color:var(--text2);align-items:center;flex-wrap:wrap">
-        <span><span style="display:inline-block;width:24px;height:9px;border-radius:5px;vertical-align:-1px;background:#C7D2DF;border:1px solid #AAB8C9"></span> bara gri (sus) = PLANUL de bază</span>
-        <span><span style="display:inline-block;width:24px;height:11px;border-radius:6px;vertical-align:-2px;background:linear-gradient(180deg,#2E78C4,#185FA5);box-shadow:0 1px 3px rgba(24,95,165,.4)"></span> pastila colorată (jos) = REALUL</span>
-        <span><span style="display:inline-block;background:#FDE8E6;color:#B42318;border:1px solid #F2C2BC;border-radius:8px;padding:0 6px;font-size:9px;font-weight:800">+N</span> mai târziu</span>
-        <span><span style="display:inline-block;background:#DCF5E7;color:#0B6B4E;border:1px solid #B8E5CD;border-radius:8px;padding:0 6px;font-size:9px;font-weight:800">−N</span> mai devreme</span>
-        <span><span style="display:inline-block;background:#DCEBFA;color:#175A91;border:1px solid #B9D6F0;border-radius:8px;padding:0 6px;font-size:9px;font-weight:800">NOUĂ</span> · <span style="color:#B42318;font-weight:800">scoasă</span> = doar în bază</span>
-        <span style="color:#9AA8B8">click pe orice bară = fișa · linia roșie = azi</span>
-        <span style="flex:1"></span>
-        <select onchange="_cmpFSet9('trade', this.value)" style="padding:3px 7px;border:1px solid ${_cmpF9.trade ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:#fff;font-size:10px;font-weight:600;max-width:140px;color:${_cmpF9.trade ? '#14497E' : '#6A7A8E'}">
-          <option value="">trade: toate</option>${(p.trades || []).map(t => `<option value="${_dupEsc(t.name)}"${_cmpF9.trade === t.name ? ' selected' : ''}>${_dupEsc(t.name)}</option>`).join('')}</select>
-        <select onchange="_cmpFSet9('cat', this.value)" style="padding:3px 7px;border:1px solid ${_cmpF9.cat ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:#fff;font-size:10px;font-weight:600;max-width:130px;color:${_cmpF9.cat ? '#14497E' : '#6A7A8E'}">
-          <option value="">categ.: toate</option>${groups.map(g => `<option value="${_dupEsc(g.name)}"${_cmpF9.cat === g.name ? ' selected' : ''}>${_dupEsc(g.name)}</option>`).join('')}</select>
-        ${(() => { const nS9 = Object.keys(_cmpF9.secs).length, nB9 = Object.keys(_cmpF9.subs).length;   // v700: bife in loc de select
-          const btn9 = (w9, txt, on9) => `<button data-secbtn9="${w9}" onclick="cmpSecPop9(event,'${w9}')" style="padding:3px 8px;border:1px solid ${on9 ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:#fff;font-size:10px;font-weight:${on9 ? 700 : 600};cursor:pointer;color:${on9 ? '#14497E' : '#6A7A8E'};white-space:nowrap">${txt} <i class="ti ti-chevron-down" style="font-size:9px"></i></button>`;
-          return btn9('sec', nS9 ? `sectoare: ${nS9} ✓` : 'sectoare: toate', nS9) + ' ' + btn9('sub', nB9 ? `subsectoare: ${nB9} ✓` : 'subsectoare: toate', nB9); })()}
-        <label style="display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:${_cmpF9.abateri ? '#B42318' : '#6A7A8E'};cursor:pointer;white-space:nowrap"><input type="checkbox" ${_cmpF9.abateri ? 'checked' : ''} onchange="_cmpFSet9('abateri', this.checked)" style="accent-color:#B42318;margin:0"> doar abaterile</label>
-        <label style="display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:${_cmpF9.fixe ? '#B42318' : '#6A7A8E'};cursor:pointer;white-space:nowrap" title="Doar punctele fixe 📌 — promisiunea din bază (pinul desenat pe rând) față de realul de azi"><input type="checkbox" ${_cmpF9.fixe ? 'checked' : ''} onchange="_cmpFSet9('fixe', this.checked)" style="accent-color:#B42318;margin:0"> doar 📌 fixe</label>
-        <button onclick="_cmpTbl9=!_cmpTbl9;_cmpRender()" title="Coloana din stânga: listă simplă sau tabel cu Nr, datele plan/real și legăturile (←predecesori · →succesori, cu numărul rândului)" style="padding:3px 9px;border:1px solid ${_cmpTbl9 ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:${_cmpTbl9 ? '#EFF6FC' : '#fff'};font-size:10px;font-weight:700;cursor:pointer;color:${_cmpTbl9 ? '#14497E' : '#6A7A8E'};white-space:nowrap"><i class="ti ti-table"></i> tabel date</button>
-        <select onchange="_cmpFSet9('cw', this.value)" style="padding:3px 7px;border:1px solid ${_cmpF9.cw ? '#185FA5' : '#DCE5EF'};border-radius:7px;background:#fff;font-size:10px;font-weight:600;max-width:130px;color:${_cmpF9.cw ? '#14497E' : '#6A7A8E'}">
-          <option value="">săptămâna: toate</option>${(() => { let h9 = ''; for (let w9 = 0; w9 < nWeeks; w9++) { const d9 = _lpsAddDays(mon0, w9 * 7); const iso9 = _pepFmtIso(d9); const cwN9 = (() => { const t9 = new Date(d9); t9.setDate(t9.getDate() + 3); const y09 = new Date(t9.getFullYear(), 0, 4); return 1 + Math.round((((t9 - y09) / 86400000) - 3 + ((y09.getDay() + 6) % 7)) / 7); })(); h9 += `<option value="${iso9}"${_cmpF9.cw === iso9 ? ' selected' : ''}>CW${cwN9} · ${d9.getDate()}.${String(d9.getMonth() + 1).padStart(2, '0')}</option>`; } return h9; })()}</select>
-        <input type="search" value="${_dupEsc(_cmpF9.q || '')}" placeholder="caută activitate…" onchange="_cmpFSet9('q', this.value)" style="padding:3px 8px;border:1px solid ${_cmpF9.q ? '#185FA5' : '#DCE5EF'};border-radius:7px;font-size:10px;font-weight:600;width:120px;color:#14497E">
       </div>
       <div style="flex:1;overflow:auto">
         <div style="display:flex;position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #E7ECF2">
