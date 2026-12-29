@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="lpsSpreProiecte56()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v959</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v960</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -9696,7 +9696,7 @@ function mppOpenHistory(key, viu36, lista36) {   // v936: deschis dintr-o listă
   const nota = d.b ? '' : `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);color:var(--text2)">${d.bz && d.bz !== activeMppRev(p) ? 'Activitatea nu e în planul de bază, deci nu are cu ce fi comparată.' : 'Planul de bază nu e finalizat încă, deci nu are cu ce fi comparată.'}</div>`;
   const vechi = document.getElementById('mppHistModal'); if (vechi) vechi.remove();
   document.body.insertAdjacentHTML('beforeend', `
-    <div class="modal-backdrop" id="mppHistModal" onclick="if(event.target===this)closeModal('mppHistModal')">
+    <div class="modal-backdrop" id="mppHistModal"${document.getElementById('mppBaseModal') ? ' style="z-index:4300"' : ''} onclick="if(event.target===this)closeModal('mppHistModal')">
       <div class="modal" style="max-width:640px;font-size:13px;line-height:1.5">
         <div class="modal-header" style="align-items:flex-start">
           <div><div class="modal-title"><i class="ti ti-history"></i> Istoricul activității</div>
@@ -9706,7 +9706,7 @@ function mppOpenHistory(key, viu36, lista36) {   // v936: deschis dintr-o listă
         <div style="background:var(--surface2);border-radius:8px;padding:12px 16px;margin-bottom:12px">${_istDurata33(d)}${_istDesen24(d)}${_istTabel41(d)}${_istDeCe24(dc)}${nota}</div>
         ${_istPep24(d)}${_istMutari24(d)}
         ${lista36 ? `<div id="istDinLista36" style="position:sticky;bottom:0;display:flex;gap:8px;margin:14px -1.5rem -1.5rem;padding:12px 1.5rem 14px;background:var(--surface);border-top:1px solid var(--border);border-radius:0 0 var(--radius-lg) var(--radius-lg)">
-          <button class="btn btn-sm" id="istPeGrid36" onclick="closeModal('mppHistModal');mppRepGotoAct('${_dupEsc(x.id || '')}')" title="Du-mă la activitate, pe grid"><i class="ti ti-map-pin"></i> Arată pe grid</button>
+          <button class="btn btn-sm" id="istPeGrid36" onclick="closeModal('mppHistModal');_mppStIes60();mppRepGotoAct('${_dupEsc(x.id || '')}')" title="Du-mă la activitate, pe grid"><i class="ti ti-map-pin"></i> Arată pe grid</button>
           <button class="btn btn-sm" id="istInapoi36" onclick="closeModal('mppHistModal');mppStLista36('${_dupEsc(lista36)}', true)"><i class="ti ti-arrow-left"></i> Înapoi la listă</button></div>` : ''}
       </div>
     </div>`);
@@ -13614,13 +13614,15 @@ function _mppStatusPanou34(S) {
 // v936 (Dan, 20.12): listele din spatele panoului — „au pornit târziu”, „au fost întrerupte” (v937), „au durat mai mult”, „în avans” — pe perioada aleasă în panou.
 //   Rândul spune în cuvinte ce s-a întâmplat (cifrele istoricului) și în ce PEP era cerută / s-a terminat; clic pe rând = istoricul
 //   activității (cu „Arată pe grid” și „Înapoi la listă”); butonul „Pe grid” de pe rând duce direct la ea.
-let _mppStLista36 = { ce: '', rd: [], suc: null, sus: 0 };
+let _mppStLista36 = { ce: '', rd: [], suc: null, sus: 0, per: '' };   // v960: per = perioada listei când nu e cea din panou (deschisă din 3.3: 'tot')
+function _mppStIes60() { if (document.getElementById('mppBaseModal') && typeof _cmpClose21 === 'function') _cmpClose21(); }   // v960: „Pe grid” din 3.3 = ieși din Comparație, pe gridul de dedesubt
 // v938 (Dan, 21.12): „Top întârzieri” în forma listelor — toate cele numărate de panou (terminate cu întârziere în perioadă + neterminate), ordonate „după zile”:
 //   zilele lucrătoare cu care Finishul iese mai târziu decât în planul de bază, cea mai mare sus; la egalitate, întâi cea care împinge succesori.
 //   Câți succesori împinge o activitate vine din socoteala de la 3.3 (rezerva până la primul succesor ≤ 0), ca în lista veche.
 function _mppStSuc38() {
   const m = {};
-  try { if (_cmpSoc32('tot')) (window._cmpLateList9 || []).forEach(q => { const b = (window._cmpBars9 || [])[q.ix]; if (b && b.anc && q.nS > 0 && q.rez !== null && q.rez <= 0) m[b.anc] = q.nS; }); } catch (e) {}
+  const ia = () => (window._cmpLateList9 || []).forEach(q => { const b = (window._cmpBars9 || [])[q.ix]; if (b && b.anc && q.nS > 0 && q.rez !== null && q.rez <= 0) m[b.anc] = q.nS; });
+  try { if (document.getElementById('mppBaseModal')) _cmpSoc32('tot', ia); else if (_cmpSoc32('tot')) ia(); } catch (e) {}   // v960: și cu 3.3 deschis, aceeași socoteală (baza ★ față de execuția la zi, fără filtre)
   return m;
 }
 function _mppStRanduri36(S, N, ce, suc) {
@@ -13630,12 +13632,13 @@ function _mppStRanduri36(S, N, ce, suc) {
   // întâi cele terminate, apoi neterminatele; în fiecare grupă, cea mai mare abatere sus
   return rd.sort((a, b) => ((a.cat === 'neterm') - (b.cat === 'neterm')) || (ce === 'avans' ? a.dF - b.dF : b.dF - a.dF));
 }
-function mppStLista36(ce, inapoi) {
+function mppStLista36(ce, inapoi, per60) {
   const p = state.currentProject; if (!p || !['pornit', 'intr', 'durat', 'avans', 'top'].includes(ce)) return;
   let S = null; try { S = _mppStatus32(p); } catch (e) { S = null; }
   if (!S || !S.P) return;
   const suc = ce !== 'top' ? {} : (inapoi && _mppStLista36.ce === 'top' && _mppStLista36.suc) ? _mppStLista36.suc : _mppStSuc38();
-  const P = S.P, N = _mppStNum34(S, _mppStPer34), rd = _mppStRanduri36(S, N, ce, suc), n = k => _istN24(k), zi = z => (+z.slice(8)) + '.' + z.slice(5, 7);
+  const per = (inapoi ? _mppStLista36.per : per60) || '';   // v960: '' = perioada din panou
+  const P = S.P, N = _mppStNum34(S, per || _mppStPer34), rd = _mppStRanduri36(S, N, ce, suc), n = k => _istN24(k), zi = z => (+z.slice(8)) + '.' + z.slice(5, 7);
   const gn = iso => { const e = P.peps.find(q => iso >= q.a && iso <= q.b); return e ? 'PEP ' + e.nr : 'săpt. ' + zi(P.gal(iso)); };
   // v937: rândul scrie TOATE cauzele activității (startul, întreruperea, zilele de lucru), oricare ar fi lista în care e numărată
   const lucru = x => { const m = x.l + x.ram; return (!m ? 'nelucrată' : x.zM ? n(m) + ' de lucru în loc de ' + x.zb : m === x.zb ? n(m) + ' de lucru, ca în plan' : n(m) + ' de lucru (' + n(x.zb) + ' în plan)') + (x.cat === 'neterm' && x.l && x.ram ? ', mai ' + (x.ram === 1 ? 'e 1' : 'sunt ' + x.ram) + ' de făcut' : ''); };
@@ -13656,10 +13659,10 @@ function mppStLista36(ce, inapoi) {
   const grupe = ce !== 'avans' && ce !== 'top';   // „Top” e o singură listă, în ordinea zilelor
   rd.forEach((x, i) => { if (grupe && i === 0 && tz) corp += cap('Terminate cu întârziere', tz); if (grupe && i === tz && rd.length > tz) corp += cap('Neterminate', rd.length - tz); corp += rand(x, i); });
   if (!rd.length) corp = `<div style="padding:14px 6px;color:var(--text2)">${ce === 'top' ? 'Nicio activitate întârziată în perioada aleasă.' : 'Nicio activitate în perioada aleasă.'}</div>`;
-  _mppStLista36 = { ce, rd, suc, sus: inapoi ? _mppStLista36.sus : 0 };
+  _mppStLista36 = { ce, rd, suc, sus: inapoi ? _mppStLista36.sus : 0, per };
   const vechi = document.getElementById('mppStLista36'); if (vechi) vechi.remove();
   document.body.insertAdjacentHTML('beforeend', `
-    <div class="modal-backdrop" id="mppStLista36" onclick="if(event.target===this)closeModal('mppStLista36')">
+    <div class="modal-backdrop" id="mppStLista36"${document.getElementById('mppBaseModal') ? ' style="z-index:4300"' : ''} onclick="if(event.target===this)closeModal('mppStLista36')">
       <div class="modal" style="max-width:${ce === 'top' ? 720 : 660}px;font-size:13px;line-height:1.45">
         <div class="modal-header">
           <div class="modal-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:${TIT[2]}"><i class="ti ti-${TIT[0]}" style="font-size:17px;color:${TIT[3]}"></i></span>${TIT[1]} <span id="mppStListaCat36" style="font-weight:400;font-size:13px;color:var(--text2)">· ${rd.length} ${rd.length === 1 ? 'activitate' : 'activități'} · ${N.nume}${ce === 'top' && rd.length > 1 ? ' · cea mai mare întârziere sus' : ''}</span></div>
@@ -13679,7 +13682,7 @@ function mppStListaIst36(i) {   // clic pe rând: istoricul activității, cu dr
 }
 function mppStListaGrid36(i) {   // „Pe grid” de pe rând
   const x = _mppStLista36.rd[i]; if (!x) return;
-  closeModal('mppStLista36');
+  closeModal('mppStLista36'); _mppStIes60();
   mppRepGotoAct(x.anc);
 }
 // Override manual al modului de vizualizare MPP: utilizatorul poate forța
@@ -16344,18 +16347,21 @@ function mppBaselineOpen() {
 // v932: socoteala Comparației FĂRĂ fereastră, pentru rândul și lista de la „Status activități” (3.1 / 3.2).
 //   cat = 'sum' → doar cifrele rezumatului (_cmpSum9: finalul proiectului) · 'tot' → și lista întârzierilor cu fișele ei (_cmpLateList9, _cmpBars9).
 //   Perechea e cea cu care se deschide 3.3 (baza ★ față de execuția la zi), fără filtre și fără plieri. Alegerile ferestrei rămân neatinse.
-function _cmpSoc32(cat) {
+function _cmpSoc32(cat, cu33) {   // v960: cu33 = funcție chemată pe socoteala gata, CU fereastra 3.3 deschisă; tot ce ține fereastra se pune la loc
   const p = state.currentProject; if (!p) return null;
   const actId = (activeMppRev(p) || {}).id;
   const frozen = (p.mppRevs || []).filter(r => r.id !== actId);
   if (!frozen.length) return null;
   const bDef = frozen.find(r => r.baseline) || frozen.slice().sort((a, b2) => (a.createdAt || '') < (b2.createdAt || '') ? 1 : -1)[0];
-  if (document.getElementById('mppBaseModal')) return (cat !== 'tot' && _cmpBaseId === bDef.id && _cmpOverId === 'LIVE') ? (window._cmpSum9 || null) : null;   // 3.3 e deschisă: nu i se strică nimic
+  const tinW60 = {}, K60 = ['_cmpBars9', '_cmpLateList9', '_cmpSum9', '_cmpSecSum9', '_cmpDays9', '_cmpSit9', '_cmpDdGo38', '_cmpTodayX9'];
+  if (document.getElementById('mppBaseModal') && typeof cu33 === 'function') K60.forEach(k => { tinW60[k] = window[k]; });
+  else if (document.getElementById('mppBaseModal')) return (cat !== 'tot' && _cmpBaseId === bDef.id && _cmpOverId === 'LIVE') ? (window._cmpSum9 || null) : null;   // 3.3 e deschisă: nu i se strică nimic
   const tin = { b: _cmpBaseId, o: _cmpOverId, f: _cmpF9, c: _cmpColl9 };
   _cmpBaseId = bDef.id; _cmpOverId = 'LIVE'; _cmpF9 = { trade: '', cat: '', secs: {}, subs: {}, abateri: false, fixe: false, q: '', cw: '' }; _cmpColl9 = {};
   let bun = false;
-  try { window._cmpSum9 = null; _cmpRender(cat === 'tot' ? 'tot' : 'sum'); bun = !!window._cmpSum9; } catch (e32) { bun = false; }
-  finally { _cmpBaseId = tin.b; _cmpOverId = tin.o; _cmpF9 = tin.f; _cmpColl9 = tin.c; }
+  try { window._cmpSum9 = null; _cmpRender(cat === 'tot' ? 'tot' : 'sum'); bun = !!window._cmpSum9; if (bun && typeof cu33 === 'function') cu33(); } catch (e32) { bun = false; }
+  finally { _cmpBaseId = tin.b; _cmpOverId = tin.o; _cmpF9 = tin.f; _cmpColl9 = tin.c; Object.keys(tinW60).forEach(k => { window[k] = tinW60[k]; }); }
+  if (Object.keys(tinW60).length) return bun ? true : null;   // v960: cifrele ferestrei 3.3 sunt iar cele ale ei
   return bun ? window._cmpSum9 : null;
 }
 function mppStatusTop32() {   // clic pe „Top întârzieri” din panoul Status (sau pe „N întârziate” din rândul vechi)
@@ -16363,6 +16369,13 @@ function mppStatusTop32() {   // clic pe „Top întârzieri” din panoul Statu
   const p32 = state.currentProject; let S32 = null; try { S32 = p32 ? _mppStatus32(p32) : null; } catch (e32) { S32 = null; }
   if (S32 && S32.baza && S32.P) { mppStLista36('top'); return; }
   if (!_cmpSoc32('tot')) { toast('Nu există încă un plan de bază cu care să compar — apasă întâi „Finalizează” la 3.1'); return; }
+  cmpLatePop9();
+}
+// v960 (Dan, 29.12: „să nu am 2 butoane cu același nume care fac lucruri diferite”): „Top întârzieri” de la 3.3 deschide fereastra de la
+//   3.2 › „Status activități” › „Top întârzieri”, pe „Tot proiectul” (la 3.3 nu se alege perioada). Fără niciun PEP închis rămâne lista veche, ca la 3.2.
+function cmpTop60() {
+  const p60 = state.currentProject; let S60 = null; try { S60 = p60 ? _mppStatus32(p60) : null; } catch (e60) { S60 = null; }
+  if (S60 && S60.baza && S60.P) { _cmpMenu59Close(); mppStLista36('top', false, 'tot'); return; }
   cmpLatePop9();
 }
 function _cmpGoDd38() { const put = () => { const sc = document.querySelector('#mppBaseModal div[style*="overflow:auto"]'); if (sc && window._cmpDdGo38 != null) sc.scrollLeft = window._cmpDdGo38; }; put(); setTimeout(put, 60); }
@@ -16389,6 +16402,7 @@ document.addEventListener('keydown', e => {   // v689: Esc inchide fereastra com
   const sit9 = document.getElementById('cmpSitPop9');   // v714
   if (sit9) { e.preventDefault(); sit9.remove(); return; }
   if (document.getElementById('cmpBarPop9') || document.getElementById('cmpLatePop9') || document.getElementById('cmpSumPop9')) return;
+  if (document.getElementById('mppStLista36') || document.getElementById('mppHistModal')) return;   // v960: lista „Top întârzieri” și istoricul, deschise peste 3.3
   const mb9 = document.getElementById('mppBaseModal');
   if (mb9) { e.preventDefault(); _cmpClose21(); }
 });
@@ -17537,7 +17551,7 @@ function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socotea
       <div data-cap59="2" style="background:var(--surface);border-bottom:.5px solid var(--border);padding:5px 1.2rem;display:flex;gap:8px;font-size:10.5px;color:var(--text2);align-items:center;flex-wrap:wrap">
         <button onclick="cmpSumPop9()" style="padding:3px 10px;border:1px solid #B9D6F0;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#DCEBFA;color:#175A91"><i class="ti ti-file-text" style="font-size:11px"></i> Rezumat</button>
         <button onclick="cmpSitPop9()" style="padding:3px 10px;border:1px solid #C9B9F0;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#EEE9FB;color:#5B3FA8"><i class="ti ti-chart-bar" style="font-size:11px"></i> Situație proiect</button>
-        <button onclick="cmpLatePop9()" style="padding:3px 10px;border:1px solid #F2C2BC;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#FDE8E6;color:#B42318"><i class="ti ti-list-numbers" style="font-size:11px"></i> Top întârzieri</button>
+        <button onclick="cmpTop60()" style="padding:3px 10px;border:1px solid #F2C2BC;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#FDE8E6;color:#B42318"><i class="ti ti-list-numbers" style="font-size:11px"></i> Top întârzieri</button>
         <span style="display:inline-flex;gap:6px;flex-wrap:wrap" title="Activități + milestone-uri, pe filtrele active · pe tot proiectul (doar activități): ${late} întârziate · ${early} devansate · ${added} noi · ${removed} scoase">
           <span style="background:#FDE8E6;color:#B42318;border:1px solid #F2C2BC;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.late} întârziate</span>
           <span style="background:#DCF5E7;color:#0B6B4E;border:1px solid #B8E5CD;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.early} devansate</span>
