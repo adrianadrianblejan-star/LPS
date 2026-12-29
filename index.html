@@ -1503,10 +1503,10 @@
 <!-- APP -->
 <div class="app" id="appWrap">
   <div class="topbar">
-    <div class="topbar-logo" onclick="renderProjects()" title="Acasă — lista de proiecte">
+    <div class="topbar-logo" onclick="lpsSpreProiecte56()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v955</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v956</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -2301,6 +2301,7 @@ function openProject(id) { _lpsGoMemo09 = null; _lpsAncMemo14 = null;   /* v809:
     `<span class="crumb-current">${state.currentProject.name}</span>`;
   lpsDashOpen22();   // v822: proiectul se deschide pe Dashboard (înainte: Setup)
   setTimeout(() => { try { _lpsOrphanExclOffer(); } catch (e) {} }, 600);   // v589: verificarea unica
+  setTimeout(() => { try { _pepLaDeschidere56(); } catch (e56) { /* fara fereastra */ } }, 800);   // v956: sedinta ramasa neinchisa
 }
 
 // ═══ v589 — CURATAREA HASURILOR ORFANE (o singura data per proiect, fara buton) ═══
@@ -2731,7 +2732,7 @@ function _lpsDosUrechi20(where) {
 function _lpsDosAici20(st) {
   const p = state.currentProject || {};
   const all = [_dupEsc(p.name || 'Proiect')].concat(st.crumbs);
-  return _LPS_DOS_IC20.pin + '<span class="et">Ești aici:</span><button type="button" class="cr" onclick="_lpsLeave86();renderProjects()" title="Lista de proiecte">Proiecte</button><span aria-hidden="true">›</span>' +
+  return _LPS_DOS_IC20.pin + '<span class="et">Ești aici:</span><button type="button" class="cr" onclick="lpsSpreProiecte56(1)" title="Lista de proiecte">Proiecte</button><span aria-hidden="true">›</span>' +
     all.map((c, i) => `<span class="cr${i === all.length - 1 ? ' last' : ''}">${c}</span>`).join('<span aria-hidden="true">›</span>') +
     `<span class="lps-dos-mod${st.ro ? ' ro' : ''}">${st.ro ? _LPS_DOS_IC20.lock + 'Doar de citit' : _LPS_DOS_IC20.pen + 'Aici poți modifica'}</span>`;
 }
@@ -5400,6 +5401,89 @@ function _pepUnulDeschis55(p, idx) {   // true = alt PEP e deschis: mesajul a fo
   toast('⛔ PEP ' + n + ' e deschis. Închide-l întâi (4.9 Închidere), apoi poți deschide PEP ' + idx + '.', 8000, true);
   return true;
 }
+// v956 (Dan, 29.12): „sa nu inchid proiectul fara sa inchid cronometrul, sa imi apara un mesaj periodic, au trecut 2h, 3h, 4h … daca sedinta nu e inchisa"
+// + „introdu si mesajul cand deschid din nou proiectul, daca sedinta inca nu e inchisa". Trei locuri, aceeasi fereastra, in mijlocul ecranului:
+//   din ora in ora (de la 2 ore), la iesirea din proiect, la deschiderea proiectului. La inchiderea ferestrei browserului: intrebarea browserului.
+// Sedinta cu cronometrul pornit = inceputa si neinchisa (cea veche, deblocata pentru corectii, are durata fixa: nu intra aici).
+function _pepNeinchisa56() {
+  try {
+    const p = state.currentProject; if (!p) return null;
+    const l = (pepEnsureList(p) || []).filter(x => { if (!x) return false; const d = pepData(p, x.nr); return !!(d && d.startedAt && !d.finishedAt); });
+    if (!l.length) return null;
+    let e = l[0];
+    if (l.length > 1) { const v = _lpsLiveOpen57(), a = v && l.find(x => x.nr === v.nr); if (a) e = a; }   // plan vechi cu doua neinchise: cea aratata de butonul rosu
+    const t0 = new Date(pepData(p, e.nr).startedAt).getTime(); if (!isFinite(t0)) return null;
+    return { nr: e.nr, t0, k: (p.id || p.name) + '|' + e.nr };
+  } catch (e56) { return null; }
+}
+function _pepCuDe56(n, unu, multe) { return n === 1 ? unu : n + ((n >= 20 && (n % 100 === 0 || n % 100 >= 20)) ? ' de ' : ' ') + multe; }   // „o oră" · „2 ore" · „20 de ore"
+function _pepDeCat56(ms, lung) {   // de cat timp e deschisa: „2 ore" (titlu) / „2h 15m" (rand) / „6 zile"
+  const h = Math.floor(ms / 3600000);
+  if (ms >= 86400000) { const a = new Date(Date.now() - ms), n = new Date(); const z = Math.max(1, Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000)); return _pepCuDe56(z, 'o zi', 'zile'); }   // zile de calendar: inceputa miercuri, azi e marti = 6 zile
+  return lung ? _pepCuDe56(h, 'o oră', 'ore') : _pepDurFmt(ms);
+}
+function _pepCand56(t0) {   // „azi la 10:00" / „miercuri, 18.11, la 11:02"
+  const d = new Date(t0), hm = _pepHHMM(t0);
+  if (d.toDateString() === new Date().toDateString()) return 'azi la <b>' + hm + '</b>';
+  return '<b>' + ['duminică', 'luni', 'marți', 'miercuri', 'joi', 'vineri', 'sâmbătă'][d.getDay()] + ', ' + String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '</b>, la ' + hm;
+}
+function _pepFer56(fel, s) {   // fel: 'ora' (din ora in ora) · 'iesire' (pleci din proiect) · 'deschidere' (ai deschis proiectul)
+  const old = document.getElementById('pepNeinchisa56'); if (old) old.remove();
+  const ms = Math.max(0, Date.now() - s.t0), cand = _pepCand56(s.t0);
+  const titlu = fel === 'ora' ? 'Ședința PEP ' + s.nr + ' e deschisă de ' + _pepDeCat56(ms, true) : 'Ședința PEP ' + s.nr + ' nu e închisă';
+  const sub = 'începută ' + cand + (fel === 'ora' ? ' · cronometrul merge' : ' · deschisă de <b>' + _pepDeCat56(ms, false) + '</b>');
+  const text = fel === 'iesire' ? 'Dacă ieși din proiect acum, ședința rămâne deschisă și cronometrul merge mai departe.' : 'Când ați terminat, închide ședința la <b>4.9 Închidere</b>.';
+  const b1 = fel === 'iesire' ? '<button class="btn" style="padding:8px 20px" onclick="pepIesOricum56()">Ies oricum</button>'
+    : '<button class="btn" style="padding:8px 20px" onclick="pepFerInchide56()">' + (fel === 'ora' ? 'Continui ședința' : 'Mai târziu') + '</button>';
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal-backdrop" id="pepNeinchisa56" data-fel="${fel}">
+      <div class="modal" style="max-width:450px;text-align:center;padding:26px 28px 22px">
+        <div style="width:54px;height:54px;border-radius:50%;background:#FEF3C7;display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px"><i class="ti ti-clock-exclamation" style="font-size:27px;color:#B45309"></i></div>
+        <div style="font-size:17px;font-weight:800;margin-bottom:6px">${titlu}</div>
+        <div style="font-size:13px;color:var(--text2);margin-bottom:12px">${sub}</div>
+        <div style="font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:18px">${text}</div>
+        <div style="display:flex;gap:10px;justify-content:center">
+          ${b1}
+          <button class="btn btn-primary" style="padding:8px 20px" onclick="pepMergi49_56(${s.nr})">Mergi la 4.9 Închidere</button>
+        </div>
+      </div>
+    </div>`);
+}
+function pepFerInchide56() { const f = document.getElementById('pepNeinchisa56'); if (f) f.remove(); }
+function pepMergi49_56(nr) {   // ca butonul rosu „LIVE PEP", dar direct la fila 4.9 Închidere
+  pepFerInchide56();
+  window._lpsApBack = null; _pepGuideOff = false; _pepSelIdx = nr;
+  if (!_lpsPeEcran86('pep')) goToPlanning('pep');
+  pepGuideResume(nr, 8);
+  setTimeout(_lpsLiveEar56, 0);
+}
+// iesirea din proiect: „Proiecte" din randul „Esti aici:" (cuLeave) si sigla din stanga-sus
+function lpsSpreProiecte56(cuLeave) {
+  const s = window._lpsScr56 ? _pepNeinchisa56() : null;
+  if (!s) { if (cuLeave) _lpsLeave86(); renderProjects(); return; }
+  window._pepIesLeave56 = !!cuLeave; _pepFer56('iesire', s);
+}
+function pepIesOricum56() { pepFerInchide56(); if (window._pepIesLeave56) { try { _lpsLeave86(); } catch (e56) { /* inchiderea panourilor de pe grid nu are voie sa opreasca iesirea */ } } renderProjects(); }
+// din ora in ora, de la 2 ore, cat proiectul e pe ecran si sedinta e neinchisa (window._lpsSkipSedinta56 = carlig pentru bateriile de teste)
+function _pepOraTick56() {
+  if (window._lpsSkipSedinta56 || !window._lpsScr56) return;
+  const s = _pepNeinchisa56(); if (!s) return;
+  const h = Math.floor((Date.now() - s.t0) / 3600000); if (h < 2) return;
+  const m = window._pepOraVaz56 || (window._pepOraVaz56 = {});
+  if (h <= (m[s.k] == null ? 1 : m[s.k])) return;
+  const f = document.getElementById('pepNeinchisa56'); if (f && f.getAttribute('data-fel') !== 'ora') return;   // fereastra de la iesire / deschidere e pe ecran: dupa ea
+  m[s.k] = h; _pepFer56('ora', s);
+}
+if (!window._pepOraInt56) window._pepOraInt56 = setInterval(() => { try { _pepOraTick56(); } catch (e56) { /* mesajul din ora in ora nu are voie sa opreasca nimic */ } }, 15000);
+// la deschiderea proiectului (chemata din openProject)
+function _pepLaDeschidere56() {
+  if (window._lpsSkipSedinta56 || !window._lpsScr56) return;
+  const s = _pepNeinchisa56(); if (!s) return;
+  (window._pepOraVaz56 || (window._pepOraVaz56 = {}))[s.k] = Math.floor((Date.now() - s.t0) / 3600000);
+  _pepFer56('deschidere', s);
+}
+// la inchiderea ferestrei browserului cu proiectul pe ecran si sedinta neinchisa: intrebarea browserului (textul e al lui)
+window.addEventListener('beforeunload', ev => { try { if (window._lpsPlecLiber56 || !window._lpsScr56 || !_pepNeinchisa56()) return; ev.preventDefault(); ev.returnValue = ''; } catch (e56) { /* fara intrebare */ } });
 function pepStartMeeting(idx) {
   const p = state.currentProject;
   // v770 (Dan, 13.11): fara plan MPP finalizat sedinta nu porneste — altfel pasul 2 evalua direct in plan, fara baza de referinta
@@ -36626,7 +36710,7 @@ function _lpsStaleShow49() {
     <div class="modal" role="alertdialog" aria-labelledby="lpsStaleT49" style="max-width:520px">
       <div class="modal-header"><div class="modal-title" id="lpsStaleT49" style="color:var(--danger)"><i class="ti ti-alert-triangle"></i> Proiectul a fost modificat în altă filă</div></div>
       <div style="font-size:14px;line-height:1.5;color:var(--text)">Datele au fost salvate din altă filă a browserului după ce ai deschis-o pe aceasta. Ca să nu se acopere una pe alta, <b>fila aceasta nu mai salvează</b>.<br><br>Reîncarcă pagina ca să vezi ultima variantă. Dacă ai făcut aici o schimbare chiar acum, ea nu a fost salvată; o poți păstra într-un fișier de backup înainte să reîncarci.</div>
-      <div class="modal-footer"><button class="btn" onclick="_lpsStaleBackup49()"><i class="ti ti-download"></i> Descarcă ce am aici (backup)</button><button class="btn btn-primary" id="lpsStaleBtn49" onclick="location.reload()"><i class="ti ti-refresh"></i> Reîncarcă pagina</button></div>
+      <div class="modal-footer"><button class="btn" onclick="_lpsStaleBackup49()"><i class="ti ti-download"></i> Descarcă ce am aici (backup)</button><button class="btn btn-primary" id="lpsStaleBtn49" onclick="window._lpsPlecLiber56=true;location.reload()"><i class="ti ti-refresh"></i> Reîncarcă pagina</button></div>
     </div></div>`);
   setTimeout(() => document.getElementById('lpsStaleBtn49')?.focus(), 50);
 }
