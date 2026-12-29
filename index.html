@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="lpsSpreProiecte56()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v956</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v957</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -2005,7 +2005,7 @@ function _lpsGapDoctor9(p) {
     const prev9 = p.sqa;
     if (mrev9 && mrev9.data) p.sqa = mrev9.data;
     try {
-    let nI9 = 0, nD9 = 0, nT9 = 0;
+    let nI9 = 0, nD9 = 0, nT9 = 0; const _at57 = new Set();   // v957: activitatile atinse, fiecare o data — pentru mesaj
     // ═ v748 — DOCTOR v3 (universal): barele EVALUATE dislocate de pe zilele lor se lipesc inapoi ═
     // Cauza (v748, sqaPropagateAll): motorul rulat in semantica SQA din modulul PEP muta bara
     // INTREAGA, iar zilele evaluate ramaneau pe datele lor → corp pe 4.11, ✓ pe 22.10 (WTG 34).
@@ -2036,7 +2036,7 @@ function _lpsGapDoctor9(p) {
       if (sm3) Object.entries(p.sqa.items || {}).forEach(([k3, it3]) => {
         if (!it3 || it3._sf || it3.type === 'milestone' || !it3._id) return;
         // (0) offset pe jumatate de zi (urma rotunjirii SQA) → pe zi intreaga
-        if (Math.abs((it3.offset || 0) * 7 - Math.round((it3.offset || 0) * 7)) > 1e-6) { it3.offset = Math.round((it3.offset || 0) * 7) / 7; nO9++; }
+        if (Math.abs((it3.offset || 0) * 7 - Math.round((it3.offset || 0) * 7)) > 1e-6) { it3.offset = Math.round((it3.offset || 0) * 7) / 7; nO9++; _at57.add(it3); }
         if (!_sqaItemStarted(it3)) return;
         const cols3 = p.sqa.columns || []; const ci3 = cols3.findIndex(c3 => c3.id === k3.split('__')[1]); if (ci3 < 0) return;
         const s3 = Math.round((ci3 + (it3.offset || 0)) * 7), e3 = s3 + Math.round((it3.span || 1) * 7) - 1;
@@ -2104,7 +2104,7 @@ function _lpsGapDoctor9(p) {
         if (nk3 !== k3) { delete p.sqa.items[k3]; p.sqa.items[nk3] = it3; }
         it3.offset = nOff3; it3.span = nSpan3;
         _bklRebuildSf(p, nk3);
-        nG9++;
+        nG9++; _at57.add(it3);
         const lbl3 = (it3.trade || '') + (it3.desc ? ' · ' + it3.desc : '');
         const txt3 = 'corp ' + dmy3(s3) + '–' + dmy3(e3) + ' → ' + dmy3(start3) + '–' + dmy3(end3) + ' · evaluate ' + evIdx3.length + ' z. (' + cons3 + ' ✓)' + (restAll3.length ? ' · rest ' + restAll3.length + ' z.l. de la ' + dmy3(restStart3) : (cons3 >= evIdx3.length ? ' · fără rest (totul făcut)' : ' · fără rest planificat (' + (evIdx3.length - cons3) + ' z. ✗ de reprogramat — în backlog)')) + (matIsos3.length ? ' · ' + matIsos3.length + ' z. materializate' : '') + (baseWd3 !== null ? ' · bază ' + baseWd3 + ' z.l.' : ' · fără bază');
         _itemLog(it3, 'plan', '🩺 Bară dislocată lipită înapoi pe zilele ei: ' + txt3 + ' (v748)');
@@ -2124,12 +2124,12 @@ function _lpsGapDoctor9(p) {
         const n0 = it9.excludedDays.length;
         it9.excludedDays = it9.excludedDays.filter(iso9 => !(iso9 > lastE9 && iso9 <= aIso9));
         const d9 = n0 - it9.excludedDays.length;
-        if (d9) { nD9 += d9; nI9++; _itemLog(it9, 'plan', '🩺 ' + d9 + (d9 === 1 ? ' pauză-fantomă ștearsă' : ' pauze-fantomă șterse') + ' — golul e acum derivat din ancoră (v745)'); }
+        if (d9) { nD9 += d9; nI9++; _at57.add(it9); _itemLog(it9, 'plan', '🩺 ' + d9 + (d9 === 1 ? ' pauză-fantomă ștearsă' : ' pauze-fantomă șterse') + ' — golul e acum derivat din ancoră (v745)'); }
       }
       // ancora MOARTA (sub startul barei — bara a fost impinsa peste ea) se scoate
       { const ci9 = ((p.sqa.columns || []).findIndex(c9 => c9.id === k9.split('__')[1]));
         if (ci9 >= 0) { const s9 = Math.round((ci9 + (it9.offset || 0)) * 7);
-          if (aI9 < s9) { delete it9.snetD; nT9++; _itemLog(it9, 'plan', '🩺 Ancoră moartă scoasă (' + aIso9.split('-').reverse().slice(0, 2).join('.') + ' — bara fusese împinsă peste ea) (v745)'); } } }
+          if (aI9 < s9) { delete it9.snetD; nT9++; _at57.add(it9); _itemLog(it9, 'plan', '🩺 Ancoră moartă scoasă (' + aIso9.split('-').reverse().slice(0, 2).join('.') + ' — bara fusese împinsă peste ea) (v745)'); } } }
     });
     // ═ v747 — DOCTOR v2: restul se realiniaza la durata din PLANUL DE BAZA ═
     // Fisierele trecute prin sesiunea stricata au „zile de lucru fantoma" (cozi implicite
@@ -2199,7 +2199,7 @@ function _lpsGapDoctor9(p) {
         if (newSpan9 < (it9.span || 1) - 1e-9) {
           it9.span = newSpan9;
           _bklRebuildSf(p, k9);
-          nB9++;
+          nB9++; _at57.add(it9);
           _itemLog(it9, 'plan', '🩺 Durata restului realiniată la planul de bază: ' + baseWd9 + ' z.l. angajate − ' + cons9 + ' făcute' + (opsRest9 ? ' − ' + opsRest9 + ' replanificate' : '') + ' → coada fantomă tăiată (v747)');
         }
         // v747b: restul permis devine SARCINI REALE (vizibile, trabile, evaluabile) —
@@ -2211,7 +2211,7 @@ function _lpsGapDoctor9(p) {
             if (!Array.isArray(cell9.ops)) cell9.ops = [];
             if (!cell9.ops.some(o9 => o9 && (o9.text || o9.status || o9.trade))) cell9.ops.push({ trade: it9.trade || '' });
           });
-          nB9++;
+          nB9++; _at57.add(it9);
           _itemLog(it9, 'plan', '🩺 Rest materializat: ' + restIsos9.length + ' z.l. (' + restIsos9.map(x9 => x9.split('-').reverse().slice(0, 2).join('.')).join(', ') + ') — sarcini reale, nu zile implicite (v747)');
         }
         // v747c: bara COMPLET consumata (rest 0, fara sarcini ramase) dislocata de pe
@@ -2235,7 +2235,7 @@ function _lpsGapDoctor9(p) {
               it9.span = (lOp9 - fOp9 + 1) / 7;
               delete it9.snetD;
               _bklRebuildSf(p, nk29);
-              nB9++;
+              nB9++; _at57.add(it9);
               _itemLog(it9, 'plan', '🩺 Bară terminată lipită înapoi pe zilele ei făcute (' + _pepFmtIso(_lpsAddDays(sm29, fOp9)).split('-').reverse().slice(0, 2).join('.') + '–' + _pepFmtIso(_lpsAddDays(sm29, lOp9)).split('-').reverse().slice(0, 2).join('.') + ') — fusese împinsă în gol (v747)');
             } else {
               it9._restZero9 = true;
@@ -2248,7 +2248,12 @@ function _lpsGapDoctor9(p) {
     if (nB9) { nT9 += 0; nI9 += 0; }
     if (nI9 || nT9 || nB9 || nG9 || nO9) {
       saveProjects();
-      setTimeout(() => toast('🩺 Curățenie: ' + (nG9 ? nG9 + (nG9 === 1 ? ' bară dislocată lipită înapoi pe zilele ei' : ' bare dislocate lipite înapoi pe zilele lor') + ' · ' : '') + nD9 + ' pauze-fantomă șterse la ' + nI9 + (nI9 === 1 ? ' activitate' : ' activități') + (nT9 ? ' · ' + nT9 + (nT9 === 1 ? ' ancoră moartă scoasă' : ' ancore moarte scoase') : '') + (nB9 ? ' · ' + nB9 + (nB9 === 1 ? ' durată realiniată la bază' : ' durate realiniate la bază') : '') + ' — detaliile în Istoric (bară → Istoric)'), 900);
+      // v957 (Dan, 29.12): mesajul curateniei — in mijlocul ecranului, 8 secunde, in cuvinte obisnuite (pana acum: jos in colt, 3 secunde, „pauze-fantomă… ancoră moartă… durate realiniate la bază”).
+      // Cat e o fereastra pe ecran (de ex. „Ședința PEP n nu e închisă”, v956), mesajul asteapta dupa ea.
+      const n57 = _at57.size;
+      const msg57 = '🩺 La prima deschidere am îndreptat ' + (n57 === 1 ? 'o activitate rămasă' : n57 + ((n57 >= 20 && (n57 % 100 === 0 || n57 % 100 >= 20)) ? ' de' : '') + ' activități rămase') + ' din versiuni mai vechi ale aplicației. Se face o singură dată.';
+      const arata57 = k57 => { if (k57 < 600 && [...document.querySelectorAll('.modal-backdrop')].some(x57 => x57.getBoundingClientRect().width > 0)) { setTimeout(() => arata57(k57 + 1), 1000); return; } toast(msg57, 8000, true); };
+      setTimeout(() => arata57(0), 900);
     }
     } finally { p.sqa = prev9; }
   } catch (e9) {}
