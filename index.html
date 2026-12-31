@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="lpsSpreProiecte56()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v964</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v965</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -4615,6 +4615,9 @@ function _legacyPepBaseWindow(p, idx) {
 }
 function _pepRenumber(p) {
   (p.pepList || []).sort((a, b) => a.dateIso < b.dateIso ? -1 : a.dateIso > b.dateIso ? 1 : 0).forEach((e, i) => e.nr = i + 1);
+  // v965: copiile „PEP n” ale planului (de la FINISH) își urmează ședința — numărul nou după renumerotare; copia unei ședințe șterse pleacă odată cu ea
+  if (Array.isArray(p.mppRevs) && p.mppRevs.some(r => r && r.pepCopy && r.pepCopyId)) p.mppRevs = p.mppRevs.filter(r => { if (!r || !r.pepCopy || !r.pepCopyId) return true;
+    const e65 = (p.pepList || []).find(x => x && x.id === r.pepCopyId); if (!e65) return false; r.pepCopy = e65.nr; r.nume = 'PEP ' + e65.nr; return true; });
 }
 function pepEnsureList(p) {
   if (Array.isArray(p.pepList)) return p.pepList;
@@ -5658,6 +5661,7 @@ function pepFinishMeeting(idx, _okBkl09) {
   delete d.unlocked;
   _pepSnapTake(p, idx);   // v569: fotografia angajamentelor — istoricul ramane peste baze
   _pepSnapApRm66(p, idx);   // v866: și Action Plan-ul + Risk Matrix-ul, cum erau la închidere
+  _pepPlanCopy65(p, idx);   // v965: copia planului, cu numele „PEP n”, pentru 3.3 Comparația
   window._lpsApBack = null;   // v581: drumul inapoi in sedinta expira la inchidere
   _pepGuideOff = true;   // ieșirea din ședință readuce modul lucru (steagul nu rămâne aprins)
   saveProjects();
@@ -5948,6 +5952,7 @@ function pepToggleLock(idx) {
   if (d.unlocked === true) {
     delete d.unlocked;
     _pepSnapTake(p, idx);   // v569: corectiile intra in fotografie
+    _pepPlanCopy65(p, idx, true);   // v965: și în copia „PEP n”, cât timp nu a început alt PEP după
     _pepGuideOff = true;   // închiderea la loc iese din pașii ședinței
     toast('Ședința PEP ' + idx + ' a fost închisă la loc 🔒');
   } else {
@@ -10241,6 +10246,21 @@ function _pepSnapTake(p, idx) {
     const list = _pepCollectLive(p, idx) || [];
     e.opsSnap = list.map(o => { const c = Object.assign({}, o); delete c.date; return c; });
   } catch (err) { /* fotografia nu blocheaza inchiderea */ }
+}
+// v965 (Dan, 31.12: „să salvezi MPP-ul după fiecare PEP și să îi dai numele PEP-ului și după să le pot compara”): la FINISH se păstrează o copie a întregului plan,
+//   cu numele „PEP n”, de ales la 3.3 Comparația („BAZĂ” / „SUPRAPUS”). Copia e o fotografie înghețată: poartă `era` (ca fotografiile vechi ale execuției — nu e luată
+//   drept execuție și nici drept „MPP nou în lucru”) și `pepCopy` / `pepCopyId` (numărul și id-ul ședinței). Un PEP are o singură copie: la reînchidere se înlocuiește.
+//   `laLoc` = închidere la loc după „Deblochează”: copia se reface doar dacă după PEP-ul acesta nu a început alt PEP (altfel ar lua planul de azi, nu pe cel de atunci).
+function _pepPlanCopy65(p, idx, laLoc) {
+  try {
+    const e = pepEntry(p, idx), cur = activeMppRev(p);
+    if (!e || !cur || !cur.data || !Array.isArray(p.mppRevs)) return;
+    if (laLoc && pepEnsureList(p).some(x => x && x.nr > e.nr && (x.startedAt || x.finishedAt))) return;
+    const snap = { id: sqaRevId(), nume: 'PEP ' + e.nr, detalii: '', data: JSON.parse(JSON.stringify(cur.data)), createdAt: e.finishedAt || new Date().toISOString(),
+      startDate: cur.startDate, startMonday: cur.startMonday, fromSqaNume: '', _dayNorm: cur._dayNorm, era: true, pepCopy: e.nr, pepCopyId: e.id || '' };
+    const i = p.mppRevs.findIndex(r => r && r.pepCopy && (e.id ? r.pepCopyId === e.id : r.pepCopy === e.nr));
+    if (i >= 0) { snap.id = p.mppRevs[i].id; p.mppRevs[i] = snap; } else p.mppRevs.push(snap);
+  } catch (err65) { /* copia nu blochează închiderea */ }
 }
 function _pepSnapHydrate(e) {
   return (e.opsSnap || []).map(o => Object.assign({}, o, { date: new Date(o.iso + 'T00:00:00') }));
@@ -16345,7 +16365,7 @@ function _cmpPlans(p) {
   // (intrarea LIVE). Alegerea ei ca „bază” compara planul viu cu el însuși (bug-ul
   // „fantoma identică cu realul”). Baza = doar fotografii înghețate.
   const actId = (activeMppRev(p) || {}).id;
-  const out = (p.mppRevs || []).filter(r => r.id !== actId).map(r => ({ id: r.id, nume: r.nume + ' · ' + _sqaRevDate(r.createdAt) + (r.baseline ? ' ★' : '') + (r.detalii ? ' · ' + r.detalii : ''), rev: r, live: false }));
+  const out = (p.mppRevs || []).filter(r => r.id !== actId).map(r => ({ id: r.id, nume: r.pepCopy ? r.nume + ' · închis ' + _sqaRevDate(r.createdAt) /* v965: copia de la FINISH */ : r.nume + ' · ' + _sqaRevDate(r.createdAt) + (r.baseline ? ' ★' : '') + (r.detalii ? ' · ' + r.detalii : ''), rev: r, live: false }));
   const act = activeMppRev(p);
   if (act) out.unshift({ id: 'LIVE', nume: 'Actual — execuția la zi', rev: {
     data: act.data || p.sqa,                                          // v365: execuția REALĂ, independent de alias
@@ -16400,7 +16420,7 @@ function mppBaselineOpen() {
   // v364: la fiecare deschidere, comparația pornește GARANTAT pe perechea corectă:
   // bază = planul de referință ★ (ultimul finalizat), suprapus = execuția la zi (LIVE).
   // Selectoarele rămân pentru comparații ad-hoc în interiorul ferestrei deschise.
-  const bDef = frozen.find(r => r.baseline) || frozen.slice().sort((a, b2) => (a.createdAt || '') < (b2.createdAt || '') ? 1 : -1)[0];
+  const bDef = frozen.find(r => r.baseline) || (frozen.some(r => !r.pepCopy) ? frozen.filter(r => !r.pepCopy) : frozen.slice()) /* v965: copiile „PEP n” nu devin singure bază */.sort((a, b2) => (a.createdAt || '') < (b2.createdAt || '') ? 1 : -1)[0];
   _cmpBaseId = bDef.id;
   _cmpOverId = 'LIVE';
   _cmpRender();
@@ -16414,7 +16434,7 @@ function _cmpSoc32(cat, cu33) {   // v960: cu33 = funcție chemată pe socoteala
   const actId = (activeMppRev(p) || {}).id;
   const frozen = (p.mppRevs || []).filter(r => r.id !== actId);
   if (!frozen.length) return null;
-  const bDef = frozen.find(r => r.baseline) || frozen.slice().sort((a, b2) => (a.createdAt || '') < (b2.createdAt || '') ? 1 : -1)[0];
+  const bDef = frozen.find(r => r.baseline) || (frozen.some(r => !r.pepCopy) ? frozen.filter(r => !r.pepCopy) : frozen.slice()) /* v965: copiile „PEP n” nu devin singure bază */.sort((a, b2) => (a.createdAt || '') < (b2.createdAt || '') ? 1 : -1)[0];
   const tinW60 = {}, K60 = ['_cmpBars9', '_cmpLateList9', '_cmpSum9', '_cmpSecSum9', '_cmpDays9', '_cmpSit9', '_cmpDdGo38', '_cmpTodayX9'];
   if (document.getElementById('mppBaseModal') && typeof cu33 === 'function') K60.forEach(k => { tinW60[k] = window[k]; });
   else if (document.getElementById('mppBaseModal')) return (cat !== 'tot' && _cmpBaseId === bDef.id && _cmpOverId === 'LIVE') ? (window._cmpSum9 || null) : null;   // 3.3 e deschisă: nu i se strică nimic
