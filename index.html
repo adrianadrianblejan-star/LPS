@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="lpsSpreProiecte56()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v962</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v963</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -17008,9 +17008,16 @@ function cmpSitPop9() {
   const TF9 = S9.total || {};
   const dT9 = (TF9.P && TF9.R) ? _cmpWorkDaysBetween(TF9.P.e, TF9.R.e, 5) : null;
   const chT9 = dT9 === null ? '' : dT9 > 0 ? `<span style="color:#B42318"> (+${dT9} z.l.)</span>` : dT9 < 0 ? `<span style="color:#0B6B4E"> (−${Math.abs(dT9)} z.l.)</span>` : `<span style="color:#6A7A8E"> (la fel)</span>`;
+  // v963 (Dan, 30.12: „Da, adu-le la 62”): căsuța „Activități” numără ca 3.2 MPP-Live › „Status activități”, pe PEP-uri, pe „Tot proiectul” (până la ultimul PEP închis) —
+  //   aceeași întrebare, același răspuns: întârziate = terminate cu întârziere + neterminate. Fără niciun PEP închis rămâne socoteala veche, pe zile (K9).
+  let act63 = '';
+  try { const St63 = (typeof _mppStatus32 === 'function' && state.currentProject) ? _mppStatus32(state.currentProject) : null;
+    if (St63 && St63.baza && St63.P) { const N63 = _mppStNum34(St63, 'tot'), r63 = N63.tarziu + N63.neterm, n63 = N63.laTimp + N63.avans + r63;
+      act63 = card9('Activități (' + n63 + ') · până la ' + (+N63.T.slice(8)) + '.' + N63.T.slice(5, 7), `<span id="cmpSitAct63" data-n="${n63}" data-rosii="${r63}" title="Numărate ca la 3.2 MPP-Live › „Status activități”, pe PEP-uri (${N63.nume}): întârziată = terminată după PEP-ul în care o cerea planul de bază, sau cerută și încă neterminată"><span style="color:${r63 ? '#B42318' : '#6A7A8E'}">${r63} ${r63 === 1 ? 'întârziată' : 'întârziate'}</span> · <span style="color:#0B6B4E">${N63.avans} în avans</span> · ${N63.laTimp} la timp</span>`,
+        (N63.neterm ? N63.neterm + (N63.neterm === 1 ? ' neterminată' : ' neterminate') + ' · ' : '') + (K9.added || 0) + ' noi · ' + (K9.removed || 0) + ' scoase din plan', r63 ? '#F2C2BC' : null); } } catch (e63) { act63 = ''; }
   corp9 += `<div style="display:flex;gap:9px;margin-bottom:11px">
     ${card9('Finish proiect', (TF9.P ? f9(TF9.P.e) + '.' + TF9.P.e.getFullYear() : '—') + ' → ' + (TF9.R ? '<span style="color:#185FA5">' + f9(TF9.R.e) + '.' + TF9.R.e.getFullYear() + '</span>' : '—') + chT9, 'plan de bază → real/prognozat', dT9 > 0 ? '#F2C2BC' : null)}
-    ${card9('Activități (' + (K9.paired || 0) + ')', `<span style="color:${K9.late ? '#B42318' : '#6A7A8E'}">${K9.late || 0} întârziate</span> · <span style="color:#0B6B4E">${K9.early || 0} devreme</span> · ${K9.onTime || 0} la timp`, (K9.added || 0) + ' noi · ' + (K9.removed || 0) + ' scoase din plan', K9.late ? '#F2C2BC' : null)}
+    ${act63 || card9('Activități (' + (K9.paired || 0) + ')', `<span style="color:${K9.late ? '#B42318' : '#6A7A8E'}">${K9.late || 0} întârziate</span> · <span style="color:#0B6B4E">${K9.early || 0} devreme</span> · ${K9.onTime || 0} la timp`, (K9.added || 0) + ' noi · ' + (K9.removed || 0) + ' scoase din plan', K9.late ? '#F2C2BC' : null)}
     ${card9('Puncte fixe 📌', K9.fixeTot ? `<span style="color:${K9.fixeCalc ? '#B42318' : '#0B6B4E'}">${K9.fixeCalc} călcate</span> / ${K9.fixeTot}` : '—', K9.fixeTot ? 'promisiuni înghețate pe plan' : 'fără puncte fixe', K9.fixeCalc ? '#F2C2BC' : null)}
     ${card9('Milestone-uri ◆', K9.msTot ? `<span style="color:${K9.msLate ? '#B42318' : '#0B6B4E'}">${K9.msLate} întârziate</span> / ${K9.msTot}` : '—', K9.msTot ? 'plan vs real' : 'fără milestone-uri în plan', K9.msLate ? '#F2C2BC' : null)}
   </div>`;
