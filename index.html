@@ -1506,7 +1506,7 @@
     <div class="topbar-logo" onclick="lpsSpreProiecte56()" title="Acasă — lista de proiecte">
       <div class="topbar-logo-icon"><i class="ti ti-building-factory-2"></i></div>
       LPS Platform
-      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v963</span>
+      <span id="lpsVerTag" style="font-size:10px;font-weight:800;letter-spacing:.5px;background:#E8F1F8;color:#14497e;border:1px solid #c6dcee;border-radius:6px;padding:1px 7px;text-transform:none">v964</span>
     </div>
     <div class="topbar-sep"></div>
     <div class="topbar-project" id="topbarProject">Proiecte</div>
@@ -16732,7 +16732,7 @@ function cmpLegPop59() {   // fereastra „Legendă” a ecranului 3.3 Comparaț
       ${r(`<span style="display:inline-block;width:22px;height:20px;background:#F3F6FA;border:1px solid #E7ECF2"></span><span style="display:inline-block;width:12px;height:20px;background:#EAF2FB;border:1px solid #DCE8F5"></span>`, 'Fâșia gri / fâșia albăstruie', 'sâmbăta și duminica / o zi liberă din calendarul proiectului.')}
       ${r(`<svg width="54" height="16"><path d="M 4 4 H 14 V 12 H 44" fill="none" stroke="#A8B5C4" stroke-width="1"/><path d="M 44 9 L 49 12 L 44 15 Z" fill="#A8B5C4"/></svg>`, 'Săgețile gri subțiri', 'legăturile dintre activități. Se sting și se aprind din „Afișare” › „Legături”.')}
       ${r(chip('−29 z.l.', EARLY), 'Impact final', 'cu câte zile lucrătoare se termină proiectul față de planul de bază: minus = mai devreme, plus = mai târziu.')}
-      ${r(chip('102 întârziate', LATE) , 'Cele patru cifre', '„întârziate · devansate · noi · scoase”: activități și milestone-uri, din ce a rămas după filtre.')}
+      ${r(chip('62 întârziate', LATE) , 'Cele patru cifre', '„întârziate · în avans”: activități, numărate ca la 3.2 › „Status activități”, pe PEP-uri. „noi · scoase”: activități și milestone-uri. Toate, din ce a rămas după filtre.')}
       ${r(`<i class="ti ti-pointer" style="font-size:16px;color:#6A7A8E"></i>`, 'Clic pe o activitate', 'deschide fișa ei: plan, real, diferențe. Ții mouse-ul pe ea și apare nota cu datele.')}
       ${r(`<span style="font-size:10px;font-weight:800;color:#6A7A8E;border:1px solid #DCE5EF;border-radius:5px;padding:1px 5px">Ctrl</span><i class="ti ti-mouse" style="font-size:15px;color:#6A7A8E"></i>`, 'Ctrl + rotița mouse-ului', 'mărește sau micșorează desenul, ca butoanele „−” și „+”.')}
       <div style="font-size:10px;color:#9AA8B8;margin-top:10px;border-top:1px solid #F0F3F7;padding-top:7px">✕ / clic pe lângă / Esc = închide</div>
@@ -17012,7 +17012,7 @@ function cmpSitPop9() {
   //   aceeași întrebare, același răspuns: întârziate = terminate cu întârziere + neterminate. Fără niciun PEP închis rămâne socoteala veche, pe zile (K9).
   let act63 = '';
   try { const St63 = (typeof _mppStatus32 === 'function' && state.currentProject) ? _mppStatus32(state.currentProject) : null;
-    if (St63 && St63.baza && St63.P) { const N63 = _mppStNum34(St63, 'tot'), r63 = N63.tarziu + N63.neterm, n63 = N63.laTimp + N63.avans + r63;
+    if (S9.st64 && St63 && St63.baza && St63.P) { const N63 = _mppStNum34(St63, 'tot'), r63 = N63.tarziu + N63.neterm, n63 = N63.laTimp + N63.avans + r63;
       act63 = card9('Activități (' + n63 + ') · până la ' + (+N63.T.slice(8)) + '.' + N63.T.slice(5, 7), `<span id="cmpSitAct63" data-n="${n63}" data-rosii="${r63}" title="Numărate ca la 3.2 MPP-Live › „Status activități”, pe PEP-uri (${N63.nume}): întârziată = terminată după PEP-ul în care o cerea planul de bază, sau cerută și încă neterminată"><span style="color:${r63 ? '#B42318' : '#6A7A8E'}">${r63} ${r63 === 1 ? 'întârziată' : 'întârziate'}</span> · <span style="color:#0B6B4E">${N63.avans} în avans</span> · ${N63.laTimp} la timp</span>`,
         (N63.neterm ? N63.neterm + (N63.neterm === 1 ? ' neterminată' : ' neterminate') + ' · ' : '') + (K9.added || 0) + ' noi · ' + (K9.removed || 0) + ' scoase din plan', r63 ? '#F2C2BC' : null); } } catch (e63) { act63 = ''; }
   corp9 += `<div style="display:flex;gap:9px;margin-bottom:11px">
@@ -17327,7 +17327,7 @@ function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socotea
     const kpi9 = { late, early, added, removed, onTime: onTime9, paired: B.filter(b9 => b9.pair).length,
       fixeTot: fixeTot9, fixeCalc: fixeCalc9,
       msTot: msRows9.filter(m9 => m9.P && m9.R).length, msLate: msRows9.filter(m9 => m9.P && m9.R && m9.d > 0).length };
-    window._cmpSit9 = { min: minD, max: maxD, total: { P: Pg9, R: Rg9 }, rows: rows9, trades: trades9, kpi: kpi9, ms: msRows9 };
+    window._cmpSit9 = { min: minD, max: maxD, total: { P: Pg9, R: Rg9 }, rows: rows9, trades: trades9, kpi: kpi9, ms: msRows9, st64: !!(over.live && base.rev === mppPlanRev(p)) };   // v964: st64 = se compară planul de bază ★ cu execuția la zi
   }
   // ═══ v716: NUMEROTAREA randurilor (aceeasi ordine ca desenul, ignorand plierea — numerele raman stabile)
   // + textele legaturilor cu numerele: ←nr TIP (predecesori) / →nr TIP (succesori) ═══
@@ -17335,6 +17335,13 @@ function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socotea
   // v739: pastilele din antet numara ce trece de FILTRE (activitati + milestone-uri), nu tot proiectul;
   // numaratoarea se face aici, in pre-pasa (plierea NU e filtru — barele pliate se numara in continuare).
   const cFil9 = { late: 0, early: 0, added: 0, removed: 0 };
+  // v964 (Dan, 31.12: „Da, adu-l la 62”): primele două cifre ale rândului numără ca 3.2 MPP-Live › „Status activități”, pe PEP-uri, pe „Tot proiectul”
+  //   (întârziate = terminate cu întârziere + cerute și neterminate; „în avans” în loc de „devansate”), tot pe filtrele active și doar activități (ca panoul).
+  //   Doar când se compară planul de bază ★ cu execuția la zi și e cel puțin un PEP închis; altfel rămâne socoteala veche, pe zile.
+  let st64 = null;
+  try { const S64 = (over.live && base.rev === mppPlanRev(p) && typeof _mppStatus32 === 'function') ? _mppStatus32(p) : null;
+    if (S64 && S64.baza && S64.P) { const N64 = _mppStNum34(S64, 'tot'); st64 = { cat: {}, late: 0, avans: 0, nume: N64.nume, tot: N64.tarziu + N64.neterm, totAv: N64.avans };
+      S64.L.forEach(x => { if (!x.anc) return; const inP = x.gata && x.fin >= N64.a && x.fin <= N64.T; st64.cat[x.anc] = x.cat === 'neterm' || (x.cat === 'tarziu' && inP) ? 'r' : (x.cat === 'avans' && inP) ? 'a' : ''; }); } } catch (e64) { st64 = null; }
   { let n9 = 0;
     groups.forEach(gc9 => {
       if (_cmpF9.cat && gc9.name !== _cmpF9.cat) return;
@@ -17347,6 +17354,7 @@ function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socotea
             it9.o._nr9 = ++n9; if (it9.o.id) _nrOf9[it9.o.id] = n9;
             if (it9.kind === 'scoasa') cFil9.removed++;
             else if (!it9.o.pair) cFil9.added++;
+            else if (st64) { const c64 = st64.cat[it9.o.id]; if (c64 === 'r') st64.late++; else if (c64 === 'a') st64.avans++; }
             else if ((it9.o.drift || 0) > 0) cFil9.late++;
             else if ((it9.o.drift || 0) < 0) cFil9.early++;
           });
@@ -17621,9 +17629,9 @@ function _cmpRender(doar32) {   // v932: doar32 = 'sum' / 'tot' → doar socotea
         <button onclick="cmpSumPop9()" style="padding:3px 10px;border:1px solid #B9D6F0;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#DCEBFA;color:#175A91"><i class="ti ti-file-text" style="font-size:11px"></i> Rezumat</button>
         <button onclick="cmpSitPop9()" style="padding:3px 10px;border:1px solid #C9B9F0;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#EEE9FB;color:#5B3FA8"><i class="ti ti-chart-bar" style="font-size:11px"></i> Situație proiect</button>
         <button onclick="cmpTop60()" style="padding:3px 10px;border:1px solid #F2C2BC;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:800;background:#FDE8E6;color:#B42318"><i class="ti ti-list-numbers" style="font-size:11px"></i> Top întârzieri</button>
-        <span style="display:inline-flex;gap:6px;flex-wrap:wrap" title="Activități + milestone-uri, pe filtrele active · pe tot proiectul (doar activități): ${late} întârziate · ${early} devansate · ${added} noi · ${removed} scoase">
-          <span style="background:#FDE8E6;color:#B42318;border:1px solid #F2C2BC;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.late} întârziate</span>
-          <span style="background:#DCF5E7;color:#0B6B4E;border:1px solid #B8E5CD;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.early} devansate</span>
+        <span id="cmpCifre64" data-regula="${st64 ? 'pep' : 'zile'}" style="display:inline-flex;gap:6px;flex-wrap:wrap" title="${st64 ? `Întârziate și în avans: activități, numărate ca la 3.2 MPP-Live › „Status activități”, pe PEP-uri (${st64.nume}), pe filtrele active · pe tot proiectul: ${st64.tot} întârziate · ${st64.totAv} în avans · Noi și scoase: activități + milestone-uri, pe filtrele active` : `Activități + milestone-uri, pe filtrele active · pe tot proiectul (doar activități): ${late} întârziate · ${early} devansate · ${added} noi · ${removed} scoase`}">
+          <span style="background:#FDE8E6;color:#B42318;border:1px solid #F2C2BC;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${st64 ? st64.late + (st64.late === 1 ? ' întârziată' : ' întârziate') : cFil9.late + ' întârziate'}</span>
+          <span style="background:#DCF5E7;color:#0B6B4E;border:1px solid #B8E5CD;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${st64 ? st64.avans + ' în avans' : cFil9.early + ' devansate'}</span>
           <span style="background:#DCEBFA;color:#175A91;border:1px solid #B9D6F0;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.added} noi</span>
           <span style="background:#F3F6FA;color:#6A7A8E;border:1px solid #DCE5EF;border-radius:9px;padding:2px 9px;font-size:10.5px;font-weight:800">${cFil9.removed} scoase</span>
         </span>
